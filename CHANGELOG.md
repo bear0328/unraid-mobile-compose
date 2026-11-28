@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (166)] - 2026-11-28
+
+### Fixed
+
+- Fix the repeated-playback 401/403 still seen on 165: ms 302 responses can return the same cached, invalid 115 direct URL. The second resolution now adds a random `_um_retry` query parameter to bypass the ms cache and obtain a fresh redirect while preserving the original media parameters
+- Keep the fallback limited to one retry and continue reporting persistent failures. Credentialed sources are excluded; Direct Play and existing authentication behavior remain unchanged
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 991/991 and an iOS-device-target build pass. The correct MKV source corresponding to the real-device report completes twelve close-and-reopen cycles after actual playback starts; the original real-device sequence remains subject to user acceptance
+
 ## [TestFlight 2.0.0 (165)] - 2026-11-28
 
 ### Fixed

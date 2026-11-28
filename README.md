@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (166) (2026-11-28)
+
+- Fix the repeated-playback 401/403 still seen on 165: the second resolution adds a random `_um_retry` parameter to bypass the ms cache instead of receiving the same invalid 115 direct URL again, while preserving the original media parameters
+- The fallback remains limited to one retry, credentialed sources are excluded, and Direct Play is unchanged. All 991 native XCTest cases, an iOS-device-target build, and twelve close-and-reopen cycles after actual playback starts on the correct MKV source pass. Native app only; Web, Docker, and compose-api remain at v1.5.15
+
 ### TestFlight 2.0.0 (165) (2026-11-28)
 
 - Remote STRM sources without media-server credentials now rerun source resolution once after an initial 401/403 to refresh the redirect, addressing intermittent authentication failures when reopening immediately after closing playback
