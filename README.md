@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (165) (2026-11-28)
+
+- Remote STRM sources without media-server credentials now rerun source resolution once after an initial 401/403 to refresh the redirect, addressing intermittent authentication failures when reopening immediately after closing playback
+- The fallback is limited to one retry, persistent failures remain visible, and credentialed sources are excluded. Direct Play and existing authentication behavior are unchanged. All 991 native XCTest cases, an iOS-device-target build, and twelve consecutive cycles of the same STRM pass. Native app only; Web, Docker, and compose-api remain at v1.5.15
+
 ### TestFlight 2.0.0 (164) (2026-11-28)
 
 - Address the main-queue `_Block_release` destruction watchdog still seen on 163: drain already queued main-thread blocks at retirement before transferring the final reference to background release

@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (165)] - 2026-11-28
+
+### Fixed
+
+- Address intermittent 401/403 responses when reopening a remote STRM immediately after closing playback: sources without media-server credentials now rerun source resolution once after the first authentication failure to obtain a fresh redirect
+- Limit the fallback to exactly one retry and continue reporting persistent failures. Emby proxy sources and credentialed sources such as WebDAV do not trigger it; Direct Play and existing authentication behavior remain unchanged
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 991/991 and an iOS-device-target build pass. Twelve consecutive playback cycles of the same Toy Story 5 STRM also pass; the real-device Play → Close → Immediately Reopen sequence remains subject to user acceptance
+
 ## [TestFlight 2.0.0 (164)] - 2026-11-28
 
 ### Fixed

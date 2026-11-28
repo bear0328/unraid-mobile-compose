@@ -236,6 +236,11 @@ docker build -t unraid-mobile .
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
 
+### TestFlight 2.0.0(165)(2026-11-28)
+
+- 无媒体服务器凭据的远程 STRM 首次返回 401/403 时，自动重新解析一次以刷新重定向结果，覆盖关闭播放后立即再次进入的偶发认证失败
+- 重试最多一次，连续失败仍显示错误；带凭据源不触发，DirectPlay 与现有鉴权策略不变。完整 XCTest 991/991、真机目标构建及同一 STRM 连续播放 12 次通过；仅原生 App 更新，Web、Docker 和 compose-api 保持 v1.5.15
+
 ### TestFlight 2.0.0(164)(2026-11-28)
 
 - 针对 163 真机仍复现的主队列 `_Block_release` 销毁看门狗，退休时先完成本轮已排队主线程 Block，再移交后台释放最终引用，避免其直接触发 VLCKit 销毁
