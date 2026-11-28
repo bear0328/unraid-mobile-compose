@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (168)] - 2026-11-29
+
+### Fixed
+
+- Fix intermittent 401/403 on the third playback after two successful sessions. A controlled experiment confirms that 115 returns HTTP 403 `115 pmt 3-2` for a third same-source connection while two old media streams remain open; this is not a credential failure or an ms-cache bypass regression
+- Add a playback retirement gate: each media preflight asynchronously waits for the previous C API playback session to finish stopping and destruction on the serial background queue, preventing old and new connections from overlapping. The main thread is not blocked, authentication retries are not increased, and Direct Play is unchanged
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 991/991 and a Release iOS-device-target build pass. The third and subsequent playbacks of the correct MKV succeed, including twelve close-and-reopen cycles after actual playback starts. Three or more consecutive real-device sessions remain subject to user acceptance
+
 ## [TestFlight 2.0.0 (167)] - 2026-11-28
 
 ### Fixed

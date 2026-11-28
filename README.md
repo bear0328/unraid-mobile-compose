@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (168) (2026-11-29)
+
+- Fix 401/403 on the third playback after two successful sessions: testing identified 115's `115 pmt 3-2` same-source connection limit while two old media streams remain open
+- Media preflight now asynchronously waits for the previous playback session to retire in the background without blocking the main thread or adding authentication retries. All 991 native XCTest cases, a Release device-target build, and twelve close-and-reopen cycles after actual playback starts on the correct MKV pass. Native app only; Web, Docker, and compose-api remain at v1.5.15
+
 ### TestFlight 2.0.0 (167) (2026-11-28)
 
 - Address the main-queue Block destruction watchdog still seen on 166 with a lightweight libvlc C API playback session. `VLCMediaPlayer` and its event blocks are no longer created; state is polled, stopping is asynchronous on the main thread, and final destruction occurs only in the background

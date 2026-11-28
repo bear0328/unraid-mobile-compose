@@ -236,6 +236,11 @@ docker build -t unraid-mobile .
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
 
+### TestFlight 2.0.0(168)(2026-11-29)
+
+- 修复连续两次成功后第三次播放 401/403：实测根因是两条旧媒体流未关闭时 115 返回 `115 pmt 3-2` 同源连接限制
+- 新媒体预检现在异步等待上一轮播放会话后台退休完成，不卡主线程、不增加认证重试。完整 XCTest 991/991、Release 真机构建及正确 MKV 12 次实际起播后关闭重进通过；仅原生 App 更新，Web、Docker 和 compose-api 保持 v1.5.15
+
 ### TestFlight 2.0.0(167)(2026-11-28)
 
 - 针对 166 仍复现的主队列 Block 销毁看门狗，改用轻量 libvlc C API 播放会话，不再创建 `VLCMediaPlayer` 及其事件 Block；状态改为轮询，主线程异步停止，最终销毁仅在后台执行
