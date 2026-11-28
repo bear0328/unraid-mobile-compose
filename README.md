@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (164) (2026-11-28)
+
+- Address the main-queue `_Block_release` destruction watchdog still seen on 163: drain already queued main-thread blocks at retirement before transferring the final reference to background release
+- All 989 native XCTest cases, an iOS-device-target build, and twelve real-MP4 destroy/recreate cycles pass; real-device exit behavior still requires acceptance. Native app only; Web, Docker, and compose-api remain at v1.5.15
+
 ### TestFlight 2.0.0 (163) (2026-11-28)
 
 - Harden the VLCKit lifecycle: actively retire old players for background release on exit or backgrounding and avoid unused replacement instances, reducing the risk of main-thread destruction watchdogs

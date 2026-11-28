@@ -2,6 +2,18 @@
 
 本文件记录项目的所有重要变更,格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [TestFlight 2.0.0 (164)] - 2026-11-28
+
+### 修复
+
+- 针对 163 真机仍复现的 `_Block_release → libvlc_media_player_destroy` 主线程看门狗，播放器退休时先让本轮已排队的主线程 Block 完成，再把最后的 App 引用移交后台队列释放，避免 Block 销毁直接触发播放器销毁
+- 新增主队列待处理 Block 最终释放回归；不改变 VLCKit 事件线程、DirectPlay、转码或字幕策略
+
+### 说明
+
+- 仅原生 App 更新；Web、Docker 和 compose-api 保持 v1.5.15，无需重新部署服务端或重跑安装脚本
+- 完整 XCTest 989/989、真机目标构建与真实 MP4 连续 12 次销毁/重建通过；该交接只覆盖已排队主队列 Block，真机退出仍需用户验收
+
 ## [TestFlight 2.0.0 (163)] - 2026-11-28
 
 ### 修复

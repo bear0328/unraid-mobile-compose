@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (164)] - 2026-11-28
+
+### Fixed
+
+- Address the `_Block_release → libvlc_media_player_destroy` main-thread watchdog still reproduced on 163 by draining main-queue blocks already pending at player retirement before transferring the final app reference to the background release queue
+- Add a regression covering final release with a pending main-queue block. VLCKit event threading, Direct Play, transcoding, and subtitle behavior are unchanged
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 989/989, an iOS-device-target build, and twelve real-MP4 destroy/recreate cycles pass. The handoff covers already queued main-queue blocks; real-device exit behavior remains subject to user acceptance
+
 ## [TestFlight 2.0.0 (163)] - 2026-11-28
 
 ### Fixed

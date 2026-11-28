@@ -236,6 +236,11 @@ docker build -t unraid-mobile .
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
 
+### TestFlight 2.0.0(164)(2026-11-28)
+
+- 针对 163 真机仍复现的主队列 `_Block_release` 销毁看门狗，退休时先完成本轮已排队主线程 Block，再移交后台释放最终引用，避免其直接触发 VLCKit 销毁
+- 完整 XCTest 989/989、真机目标构建与真实 MP4 连续 12 次销毁/重建通过；真机退出仍需验收。仅原生 App 更新，Web、Docker 和 compose-api 保持 v1.5.15
+
 ### TestFlight 2.0.0(163)(2026-11-28)
 
 - 加固 VLCKit 生命周期：退出播放或退后台时主动退休旧实例并后台释放，停止后不再创建无用替代实例，降低主线程销毁等待导致的看门狗崩溃风险
