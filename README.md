@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (167) (2026-11-28)
+
+- Address the main-queue Block destruction watchdog still seen on 166 with a lightweight libvlc C API playback session. `VLCMediaPlayer` and its event blocks are no longer created; state is polled, stopping is asynchronous on the main thread, and final destruction occurs only in the background
+- Rendering, tracks, subtitles, resume, MPEG-TS rebuilding, and Direct Play are preserved. All 991 native XCTest cases, Debug/Release iOS-device-target builds, and twelve close-and-reopen cycles after actual playback starts on the correct MKV pass. Native app only; Web, Docker, and compose-api remain at v1.5.15. Real-device background exit still requires acceptance
+
 ### TestFlight 2.0.0 (166) (2026-11-28)
 
 - Fix the repeated-playback 401/403 still seen on 165: the second resolution adds a random `_um_retry` parameter to bypass the ms cache instead of receiving the same invalid 115 direct URL again, while preserving the original media parameters

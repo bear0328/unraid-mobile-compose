@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (167)] - 2026-11-28
+
+### Fixed
+
+- Address the `_Block_release → libvlc_media_player_destroy` watchdog still reproduced on 166 by introducing a lightweight `LibVLCPlayer` Objective-C wrapper around the libvlc C API. `VLCMediaPlayer` is no longer created, removing its `VLCEventsHandler`/delegate Block ownership path; playback state is polled instead
+- Use `libvlc_media_player_stop_async` on the main thread and perform final synchronous stop/release only on the dedicated background queue. Rendering, tracks, subtitles, resume, MPEG-TS rebuilding, and Direct Play behavior are preserved
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 991/991 and Debug/Release iOS-device-target builds pass. The correct MKV source completes twelve close-and-reopen cycles after actual playback starts. Real-device background exit still requires user acceptance; this is not presented as a guaranteed final fix
+
 ## [TestFlight 2.0.0 (166)] - 2026-11-28
 
 ### Fixed

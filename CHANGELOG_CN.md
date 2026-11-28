@@ -2,6 +2,18 @@
 
 本文件记录项目的所有重要变更,格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [TestFlight 2.0.0 (167)] - 2026-11-28
+
+### 修复
+
+- 针对 166 真机仍复现的 `_Block_release → libvlc_media_player_destroy` 看门狗，新增轻量 `LibVLCPlayer` Objective-C 封装并直接使用 libvlc C API；不再创建 `VLCMediaPlayer`，移除其 `VLCEventsHandler`/delegate Block 所有权路径，播放状态改为轮询
+- 主线程使用 `libvlc_media_player_stop_async`，最终同步停止与释放只在专用后台队列执行；保留现有画面渲染、轨道、字幕、续播、TS 重建和 DirectPlay 策略
+
+### 说明
+
+- 仅原生 App 更新；Web、Docker 和 compose-api 保持 v1.5.15，无需重新部署服务端或重跑安装脚本
+- 完整 XCTest 991/991、Debug/Release 真机目标构建通过；正确 MKV 源 12 次实际出画后关闭与重新播放通过，真机后台退出仍需用户验收，不提前宣称彻底根治
+
 ## [TestFlight 2.0.0 (166)] - 2026-11-28
 
 ### 修复
