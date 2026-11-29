@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (169)] - 2026-11-29
+
+### Fixed
+
+- Fix 168 getting stuck at “Connecting to media source” when reopening the same video. ms logs confirm the second preflight was never sent because the retirement gate incorrectly waited for full libvlc destruction, which can stall in input or audio threads
+- Split retirement into input shutdown and final object destruction: media preflight waits in the background only for the old connection to close (with a five-second upper bound), while final deallocation runs independently on the serial background queue. `VLCKitPlayback.deinit` also schedules background retirement to prevent main-thread destruction when `stop()` was not explicit
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 991/991 and a Release iOS-device-target build pass. A regression verifies that the second preflight proceeds even when final deallocation is blocked, and twelve simulator playback cycles of the correct MKV pass. **These are code and simulator results only; second/third reopen and background exit still require real-device user acceptance**
+
 ## [TestFlight 2.0.0 (168)] - 2026-11-29
 
 ### Fixed

@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (169) (2026-11-29)
+
+- Fix 168 stalling on the second open: the retirement gate no longer waits for potentially blocked full libvlc destruction. It waits only for old input shutdown, while final deallocation runs independently in the background
+- Add a background-retirement fallback when `stop()` was not explicit. All 991 native XCTest cases, a Release build, and twelve simulator playback cycles of the correct MKV pass; real-device second/third reopen remains subject to acceptance. Native app only; Web, Docker, and compose-api remain at v1.5.15
+
 ### TestFlight 2.0.0 (168) (2026-11-29)
 
 - Fix 401/403 on the third playback after two successful sessions: testing identified 115's `115 pmt 3-2` same-source connection limit while two old media streams remain open

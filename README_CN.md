@@ -236,6 +236,11 @@ docker build -t unraid-mobile .
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
 
+### TestFlight 2.0.0(169)(2026-11-29)
+
+- 修复 168 第二次打开卡在媒体源连接：退休闸门不再等待可能卡住的 libvlc 完整析构，只等待旧输入停止，最终销毁独立后台执行
+- 补齐未显式 stop 的后台退休兜底。完整 XCTest 991/991、Release 构建及模拟器正确 MKV 12 轮起播通过；真机第二次/第三次打开仍待验收。仅原生 App 更新，Web、Docker 和 compose-api 保持 v1.5.15
+
 ### TestFlight 2.0.0(168)(2026-11-29)
 
 - 修复连续两次成功后第三次播放 401/403：实测根因是两条旧媒体流未关闭时 115 返回 `115 pmt 3-2` 同源连接限制
