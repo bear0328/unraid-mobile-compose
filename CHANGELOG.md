@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (171)] - 2026-11-29
+
+### Fixed
+
+- Fix 170 still returning 401/403 on the third real-device playback. msgo shows each session played for about eight seconds, while both the third original request and its fresh-link retry failed, ruling out an overly fast reopen or an expired direct URL. The `Stopped` state alone does not prove the old media input has been released
+- Synchronously detach and release media in the background after an explicit `Stopped`, and allow the next remote preflight only after old-input cleanup completes. Detachment remains off the main thread, and the connection gate stays closed on abnormal teardown
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 994/994 and a Release iOS-device-target build pass. The actual Toy Story 5 remote STRM completes twelve eight-second cycles of real playback, close, and recreation without a third-or-later 401/403 or a fresh-link retry. **The original Emby flow and background exit still require real-device user acceptance**
+
 ## [TestFlight 2.0.0 (170)] - 2026-11-29
 
 ### Fixed

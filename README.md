@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (171) (2026-11-29)
+
+- Fix 170 still returning 401/403 on the third playback: `Stopped` is only a state snapshot. Media is now synchronously released in the background after an explicit stop, and old-input cleanup completes before the next remote preflight without blocking the main thread
+- All 994 native XCTest cases and a Release build pass. The actual Toy Story 5 remote STRM completes twelve eight-second playback and close-recreate cycles without another failure. Native app only; Web, Docker, and compose-api remain at v1.5.15. The original device flow and background exit still require acceptance
+
 ### TestFlight 2.0.0 (170) (2026-11-29)
 
 - Fix 169 still returning 401/403 on the third playback: media is no longer detached early and `NothingSpecial` is no longer mistaken for a closed connection. An old active stream blocks the third preflight, while normal close still avoids waiting for full deallocation

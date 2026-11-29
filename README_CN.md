@@ -236,6 +236,11 @@ docker build -t unraid-mobile .
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
 
+### TestFlight 2.0.0(171)(2026-11-29)
+
+- 修复 170 第三次播放仍报 401/403：`Stopped` 只是状态快照，现于后台明确停止后同步释放旧 media，清理完成后才允许下一次远程预检，主线程不阻塞
+- 完整 XCTest 994/994、Release 构建通过；《玩具总动员5》真实远程 STRM 每轮约 8 秒，连续 12 次出画和关闭重建均未再失败。仅原生 App 更新，Web、Docker 和 compose-api 保持 v1.5.15；真机原操作与后台退出仍待验收
+
 ### TestFlight 2.0.0(170)(2026-11-29)
 
 - 修复 169 第三次播放仍报 401/403：不再提前解绑 media 或把 `NothingSpecial` 误判为连接关闭，旧流未退出时不再放行第三次预检；正常关闭仍不等待完整 dealloc
