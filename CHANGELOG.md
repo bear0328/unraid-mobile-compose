@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (172)] - 2026-11-29
+
+### Fixed
+
+- Fix 171 still returning 401/403 on the third real-device playback. Diagnostics on the correct MKV STRM confirm that the second close stalls in `libvlc_media_player_release`, after which both the next original request and its fresh-link retry return 403
+- After stopping and releasing media, retain the player in a one-instance reuse pool instead of repeatedly destroying and creating libvlc. Failed starts also clear old media, while abnormal sessions remain fail-closed
+- MPEG-TS and subtitle-encoding rebuilds still force a fresh player; reused players explicitly restore the current session rate so video/music cannot inherit an old rate
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 996/996 with zero runtime warnings and a Release iOS-device-target build pass. The correct Toy Story 5 MKV remote STRM completes twelve real-device Release playback, close, and recreation cycles with HTTP 206 and no 403. **The user's original flow and background exit still require final acceptance**
+
 ## [TestFlight 2.0.0 (171)] - 2026-11-29
 
 ### Fixed

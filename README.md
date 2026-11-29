@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (172) (2026-11-29)
+
+- Fix 171 still returning 401/403 on the third playback: the correct real-device MKV logs identify a stalled `libvlc_media_player_release`. Stopped and media-cleared players are now reused instead of repeatedly destroyed and created
+- All 996 native XCTest cases with zero warnings and a Release build pass; the correct MKV STRM completes twelve real-device Release cycles with HTTP 206 and no 403. TS/subtitle rebuilds still use a fresh player, and playback rate does not leak across sessions. Native only; Web/Docker remain v1.5.15
+
 ### TestFlight 2.0.0 (171) (2026-11-29)
 
 - Fix 170 still returning 401/403 on the third playback: `Stopped` is only a state snapshot. Media is now synchronously released in the background after an explicit stop, and old-input cleanup completes before the next remote preflight without blocking the main thread

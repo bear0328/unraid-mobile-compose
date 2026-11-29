@@ -236,6 +236,11 @@ docker build -t unraid-mobile .
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
 
+### TestFlight 2.0.0(172)(2026-11-29)
+
+- 修复 171 第三次播放仍报 401/403：真机正确 MKV 日志确认卡在 `libvlc_media_player_release`；现停止并释放 media 后复用已清理播放器，避免反复销毁/新建造成旧实例叠加
+- 完整 XCTest 996/996、0 警告、Release 构建通过；真机 Release 正确 MKV STRM 连续 12 轮均为 206、无 403。TS/字幕重建仍用新实例，倍速不跨会话继承。仅原生更新，Web/Docker 保持 v1.5.15
+
 ### TestFlight 2.0.0(171)(2026-11-29)
 
 - 修复 170 第三次播放仍报 401/403：`Stopped` 只是状态快照，现于后台明确停止后同步释放旧 media，清理完成后才允许下一次远程预检，主线程不阻塞
