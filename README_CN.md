@@ -236,6 +236,11 @@ docker build -t unraid-mobile .
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
 
+### TestFlight 2.0.0(170)(2026-11-29)
+
+- 修复 169 第三次播放仍报 401/403：不再提前解绑 media 或把 `NothingSpecial` 误判为连接关闭，旧流未退出时不再放行第三次预检；正常关闭仍不等待完整 dealloc
+- 完整 XCTest 993/993、Release 构建及真实 `.strm` 文件连续 12 轮解析、出画和关闭重建通过；Emby/115 原源与后台退出仍待真机验收。仅原生 App 更新，Web、Docker 和 compose-api 保持 v1.5.15
+
 ### TestFlight 2.0.0(169)(2026-11-29)
 
 - 修复 168 第二次打开卡在媒体源连接：退休闸门不再等待可能卡住的 libvlc 完整析构，只等待旧输入停止，最终销毁独立后台执行

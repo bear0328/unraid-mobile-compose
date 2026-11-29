@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (170) (2026-11-29)
+
+- Fix 169 still returning 401/403 on the third playback: media is no longer detached early and `NothingSpecial` is no longer mistaken for a closed connection. An old active stream blocks the third preflight, while normal close still avoids waiting for full deallocation
+- All 993 native XCTest cases, a Release build, and twelve real `.strm` cycles of parsing, actual playback, close, and recreation pass; the Emby/115 source and background exit still require real-device acceptance. Native app only; Web, Docker, and compose-api remain at v1.5.15
+
 ### TestFlight 2.0.0 (169) (2026-11-29)
 
 - Fix 168 stalling on the second open: the retirement gate no longer waits for potentially blocked full libvlc destruction. It waits only for old input shutdown, while final deallocation runs independently in the background

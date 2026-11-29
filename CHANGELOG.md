@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (170)] - 2026-11-29
+
+### Fixed
+
+- Fix 169 still returning 401/403 on the third real-device playback after two successful sessions. Detaching media immediately after `stop_async` made `NothingSpecial` look like a closed connection, allowing preflight to proceed while old streams remained open and retriggering 115's `pmt 3-2` same-source limit
+- Retirement now accepts only an explicit `Stopped` state as input shutdown. Normal close still does not wait for full deallocation; an abnormally unclosed old connection no longer permits the third preflight and instead asks the user to retry shortly
+- Stopping and final release share a clearable owner so an abnormal session cannot reopen the gate until its actual deinit, avoiding premature release through independently captured background references
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 993/993 and a Release iOS-device-target build pass. A real `.strm` file completes twelve cycles of download and parsing, remote preflight, actual VLC playback, close, and recreation. **These are code and local STRM results only; third and subsequent Emby/115 sessions and background exit still require real-device acceptance**
+
 ## [TestFlight 2.0.0 (169)] - 2026-11-29
 
 ### Fixed
