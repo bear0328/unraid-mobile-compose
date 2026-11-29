@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (173)] - 2026-11-29
+
+### Fixed
+
+- Fix 172 still failing on the second real-device Emby STRM session. The complete detail-page flow with the correct MKV confirms that reusing a media-cleared player stalls on the second first frame, while creating a player per session triggers 401/403 from the third session onward
+- The Emby detail page now retains the same playback session, player, and canvas. Reopening the same item and source resumes the paused session without another preflight or media connection. Changing item/source, starting from the beginning, a ten-minute pause, errors, no first frame, and completion invalidate it; external subtitles retain the original teardown path
+- Navigating into another detail page releases the old session. Resume failures no longer produce a false ready state, and invalidated sessions use fresh playback state instead of repeatedly resuming a broken session
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 999/999 and a Release iOS-device-target build pass. The correct Toy Story 5 MKV completes eight real-device Release cycles through the complete detail-page play, close, and reopen flow. msgo records one 302 for the first session and no later request or 401/403; screenshots confirm actual video frames. **172's automated acceptance selected a same-named ISO, invalidating its earlier pass result. The user's original manual flow and background exit still require final acceptance**
+
 ## [TestFlight 2.0.0 (172)] - 2026-11-29
 
 ### Fixed

@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (173) (2026-11-29)
+
+- Fix 172 failing on the second real-device Emby STRM session: reopening the same item and source in the same detail page now resumes the retained playback session and canvas without another preflight or media connection. Item/source changes, errors, completion, and long pauses correctly invalidate it
+- All 999 native XCTest cases and a Release build pass. The correct MKV completes eight real-device complete-detail-page cycles, with one initial msgo 302 and no later request or 401/403; screenshots confirm actual video. 172's ISO-based acceptance is invalid. Native only; Web/Docker remain v1.5.15
+
 ### TestFlight 2.0.0 (172) (2026-11-29)
 
 - Fix 171 still returning 401/403 on the third playback: the correct real-device MKV logs identify a stalled `libvlc_media_player_release`. Stopped and media-cleared players are now reused instead of repeatedly destroyed and created
