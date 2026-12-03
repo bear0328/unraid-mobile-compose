@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (175)] - 2026-12-04
+
+### Added
+
+- Add whole-series episode selection to the Emby player: season switching, current-episode location, artwork, progress, and watched indicators. Opening an episode directly from home also builds the full-series queue, so cross-season selection no longer requires returning to details
+- Add Next Episode and automatic advance. The current season loads first, remaining seasons follow with bounded concurrency, adjacent episodes are ordered explicitly by season/episode number, and missing, virtual, or unplayable entries are excluded. The lock-screen next command uses the same transition
+- Automatic advance is enabled by default with a five-second countdown, cancel/play-now actions, and a persistent opt-out in playback settings. Automatic and manual Next Episode start from the beginning; episode-picker selections follow the target episode's resume position
+
+### Fixed
+
+- Episode changes keep the player open, finalize the old episode exactly once, and delay the new Started report until the old Stopped report completes. Selecting another episode or closing during the countdown cancels the old task, preventing cross-item progress and unintended playback
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 1015/1015 and a Release iOS-device-target build pass. In-season/cross-season advance, series finale, picker resume, and episode-transition progress still require real-device acceptance on build 175
+
 ## [TestFlight 2.0.0 (174)] - 2026-12-04
 
 ### Fixed

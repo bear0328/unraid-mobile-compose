@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (175) (2026-12-04)
+
+- Add whole-series episode selection and Next Episode to the Emby player: season switching, current-episode location, progress, and watched indicators. Direct playback from home also supports cross-season navigation, and the lock-screen next command uses the same transition
+- Automatic advance defaults on with a cancellable five-second countdown and a persistent settings toggle. Automatic/manual Next Episode starts from the beginning; picker selections follow target resume. Transitions stay full-screen and wait for the old Stopped report. All 1015 native XCTest cases and a Release build pass; real-device acceptance remains required on 175. Native only; Web/Docker remain v1.5.15
+
 ### TestFlight 2.0.0 (174) (2026-12-04)
 
 - Fix missing or regressing Emby progress and pre-seek positions reported on immediate close. Playback reports now run in order with retries, old sessions finish before new ones across details/home/directories/music, and background, completion, and unknown-duration playback are covered
