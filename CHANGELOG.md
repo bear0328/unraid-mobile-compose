@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (174)] - 2026-12-04
+
+### Fixed
+
+- Fix Emby progress missing from the server and other clients, regressing after close/reopen, or reporting the pre-seek position on an immediate close. Started/Progress/Stopped now run in order with bounded retries, playback owns finalization, final position uses the player's absolute time, and an unconfirmed seek reports the user's target
+- Serialize the previous Stopped report before a new session for the same server, user, and item across details, home, directories, and music. Handle reporters created before the old stop, very fast closes, unknown durations, background playback, and natural completion without an old position overwriting a newer session
+- Bind each server UserData snapshot to its request time. Confirmed positions bridge stale snapshots, fresh snapshots restore server authority, and late responses cannot clear newer local progress. Post-playback details bypass URLCache, while home, directories, and nested detail pages refresh together
+- Same-source STRM reopen still retains the player and canvas. Emby and WebDAV share the retained-session implementation, while non-retained players finish final destruction in the background
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 1008/1008 and a Release iOS-device-target build pass. Real Emby cross-client resume, pause/seek/close, and rapid reopen still require real-device acceptance on build 174
+
 ## [TestFlight 2.0.0 (173)] - 2026-11-29
 
 ### Fixed

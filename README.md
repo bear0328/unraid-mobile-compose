@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (174) (2026-12-04)
+
+- Fix missing or regressing Emby progress and pre-seek positions reported on immediate close. Playback reports now run in order with retries, old sessions finish before new ones across details/home/directories/music, and background, completion, and unknown-duration playback are covered
+- Resume selection uses the timestamp bound to each server snapshot; late responses cannot clear newer local progress, and details, home, directories, and nested pages refresh together. All 1008 native XCTest cases and a Release build pass; real-device cross-client acceptance remains required on 174. Native only; Web/Docker remain v1.5.15
+
 ### TestFlight 2.0.0 (173) (2026-11-29)
 
 - Fix 172 failing on the second real-device Emby STRM session: reopening the same item and source in the same detail page now resumes the retained playback session and canvas without another preflight or media connection. Item/source changes, errors, completion, and long pauses correctly invalidate it
