@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (179)] - 2026-12-04
+
+### Added
+
+- Rework native global search with the media-search presentation: a rounded search field, eight reusable recent keywords with clear/refill actions, and filters for all results, pages, containers, VMs, shares, Compose, and files
+- Show every matching cached item in single-type views while retaining ranked groups and result limits in the all-results view. Share the search field, recent-keyword list, and filter bar with media search
+
+### Improved
+
+- Unify result rows, file-search actions, progress, errors, and empty states. Automatically reveal the selected filter and distinguish an idle file search from a completed search with no matches
+- Replace result-based recent entries with deduplicated query terms stored only on the device. Local filtering still reads only existing caches; file search remains explicitly triggered, Pro index search does not wake disks, and free real-time full-disk search retains system confirmation and stale-response isolation
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 1030/1030 and a Release build pass. Light/dark presentation checks pass on iPhone 17 Pro Max and iPad mini 7 simulators; real-device interaction acceptance remains required on 179
+
 ## [TestFlight 2.0.0 (178)] - 2026-12-04
 
 ### Added

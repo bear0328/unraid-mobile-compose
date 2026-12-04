@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (179) (2026-12-04)
+
+- Rework native global search with the media-search presentation: a rounded search field, eight reusable recent keywords with clear/refill actions, and filters for all results, pages, containers, VMs, shares, Compose, and files. Single-type views show every matching cached item, while the all-results view retains ranked groups
+- Unify result rows, file-search actions, progress, errors, and empty states. Local filtering still reads only existing caches; file search remains explicitly triggered, Pro index search does not wake disks, and free real-time full-disk search retains system confirmation. All 1030 native XCTest cases and a Release build pass, with dual-device simulator light/dark checks. Real-device interaction acceptance remains required on 179. Native only; Web/Docker remain v1.5.15
+
 ### TestFlight 2.0.0 (178) (2026-12-04)
 
 - Add dedicated media search to the player, covering every library accessible to the selected Emby/Jellyfin user with movie, series, episode, and music filters. Results open through existing detail, directory, and audio-queue flows
