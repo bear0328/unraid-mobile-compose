@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (181) (2026-12-05)
+
+- Simplify native global-search filters to **All / Features / Containers / Compose / VMs / Shares / Disks**, with clearer Chinese labels and no dedicated top-level Files tab. All-files / STRM-link / other-file filters now live directly under All and affect only the file group
+- Add disk search using existing disk snapshots, pools, and `diskN` caches without new requests or disk wakeups. Data disks and pools open their read-only directories; parity and boot disks open the Storage disk section. All 1035 native XCTest cases and a Release build pass, with iPhone/iPad presentation checks. Real-device interaction acceptance remains required on 181. Native only; Web/Docker remain v1.5.15
+
 ### TestFlight 2.0.0 (180) (2026-12-04)
 
 - Add secondary file-type filters to native global search: **All files**, **STRM links**, and **Other files**. STRM extensions are case-insensitive; directories always belong to Other files even when their names end in `.strm`

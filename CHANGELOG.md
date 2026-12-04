@@ -2,6 +2,22 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (181)] - 2026-12-05
+
+### Added
+
+- Add disk search using existing disk snapshots, pools, and `diskN` caches without new requests or disk wakeups. Data disks and pools open their read-only directories; parity and boot disks open the Storage disk section, with a matching feature entry
+
+### Improved
+
+- Simplify global-search filters to **All / Features / Containers / Compose / VMs / Shares / Disks**, clarify the Chinese labels, and remove the dedicated top-level Files tab
+- Place all-files / STRM-link / other-file filters directly under All. They filter only the file group without hiding other local results or issuing another request
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 1035/1035 with zero runtime warnings and a Release build pass. iPhone 17 Pro Max and iPad mini 7 presentation checks pass; real-device interaction acceptance remains required on 181
+
 ## [TestFlight 2.0.0 (180)] - 2026-12-04
 
 ### Added
