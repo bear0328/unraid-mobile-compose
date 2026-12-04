@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (177)] - 2026-12-04
+
+### Improved
+
+- Separate cards and inset regions from the page canvas with a cool-gray background, white cards, hairline borders, and subtle shadows in light mode; dark mode uses a blue-black canvas and layered gray-blue surfaces
+- Unify light/dark surfaces across the home hero, search entry, network-rate tiles, container/VM filters, dashboard, containers, Compose, storage, settings, global search, and directory browsing. Support Increase Contrast without changing layouts or interactions
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Light/dark presentation checked on iPhone 17 Pro Max and iPad mini 7 simulators. Full native XCTest 1016/1016 and a Release build pass; real-device visual acceptance remains required on 177
+
 ## [TestFlight 2.0.0 (176)] - 2026-12-04
 
 ### Fixed

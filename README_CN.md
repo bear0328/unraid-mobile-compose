@@ -236,6 +236,11 @@ docker build -t unraid-mobile .
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
 
+### TestFlight 2.0.0(177)(2026-12-04)
+
+- 浅色界面改为冷灰背景、白色卡片、细描边和轻阴影；夜间使用蓝黑画布与分层灰蓝表面，提升卡片与背景的区分度，并适配系统“增强对比度”
+- 统一总览、容器、存储、设置等页面的 Hero、搜索和内嵌色块样式，不改变布局与操作。已在 iPhone 17 Pro Max 和 iPad mini 7 模拟器检查浅色／深色界面，完整 XCTest 1016/1016、Release 构建通过；177 真机观感仍待验收。仅原生更新，Web/Docker 保持 v1.5.15
+
 ### TestFlight 2.0.0(176)(2026-12-04)
 
 - 修复从首页“继续观看”播放单集后选集显示为空：兼容 Emby 仅返回 `SeasonId`、不返回 `ParentId` 的响应，当前季、全剧选集和下一集均按正确所属季处理。完整 XCTest 1016/1016、Release 构建通过；176 真机选集与连播验收仍待完成。仅原生更新，Web/Docker 保持 v1.5.15

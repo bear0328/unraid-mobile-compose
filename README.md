@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (177) (2026-12-04)
+
+- Improve card separation with a cool-gray canvas, white cards, hairline borders, and subtle shadows in light mode, plus a blue-black canvas and layered gray-blue surfaces in dark mode. Increase Contrast is supported
+- Unify hero, search, and inset surfaces across primary pages without changing layouts or interactions. Light/dark presentation checked on iPhone 17 Pro Max and iPad mini 7 simulators; all 1016 native XCTest cases and a Release build pass. Real-device visual acceptance remains required on 177. Native only; Web/Docker remain v1.5.15
+
 ### TestFlight 2.0.0 (176) (2026-12-04)
 
 - Fix an empty episode picker after direct playback from Continue Watching by supporting Emby responses with `SeasonId` but no `ParentId`. Current-season selection, whole-series picking, and next-episode navigation now use the correct season. All 1016 native XCTest cases and a Release build pass; real-device picker and advance acceptance remain required on 176. Native only; Web/Docker remain v1.5.15
