@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (180)] - 2026-12-04
+
+### Added
+
+- Add secondary file-type filters to native global search: **All files**, **STRM links**, and **Other files**. STRM extensions are case-insensitive, while directories always belong to Other files even when their names end in `.strm`
+
+### Improved
+
+- Switching file type filters only filters already-returned results and never starts another request. The top-level All category remains unfiltered, reset restores All files, and type-specific empty states explain how to reveal other results
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 1032/1032 with zero runtime warnings and a Release build pass. Secondary filter presentation checks pass on iPhone 17 Pro Max and iPad mini 7 simulators; real-device interaction acceptance remains required on 180
+
 ## [TestFlight 2.0.0 (179)] - 2026-12-04
 
 ### Added

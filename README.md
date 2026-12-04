@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (180) (2026-12-04)
+
+- Add secondary file-type filters to native global search: **All files**, **STRM links**, and **Other files**. STRM extensions are case-insensitive; directories always belong to Other files even when their names end in `.strm`
+- Switching file type filters only filters already-returned results and never starts another request. The top-level All category remains unfiltered, and type-specific empty states explain how to reveal other results. All 1032 native XCTest cases and a Release build pass, with iPhone/iPad presentation checks. Real-device interaction acceptance remains required on 180. Native only; Web/Docker remain v1.5.15
+
 ### TestFlight 2.0.0 (179) (2026-12-04)
 
 - Rework native global search with the media-search presentation: a rounded search field, eight reusable recent keywords with clear/refill actions, and filters for all results, pages, containers, VMs, shares, Compose, and files. Single-type views show every matching cached item, while the all-results view retains ranked groups
