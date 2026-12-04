@@ -236,6 +236,10 @@ docker build -t unraid-mobile .
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
 
+### TestFlight 2.0.0(176)(2026-12-04)
+
+- 修复从首页“继续观看”播放单集后选集显示为空：兼容 Emby 仅返回 `SeasonId`、不返回 `ParentId` 的响应，当前季、全剧选集和下一集均按正确所属季处理。完整 XCTest 1016/1016、Release 构建通过；176 真机选集与连播验收仍待完成。仅原生更新，Web/Docker 保持 v1.5.15
+
 ### TestFlight 2.0.0(175)(2026-12-04)
 
 - Emby 播放器新增整部剧选集与下一集：季切换、当前集定位、进度和已看标记；从首页直接播放单集也能跨季跳转，锁屏下一首走同一换集路径

@@ -265,6 +265,10 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (176) (2026-12-04)
+
+- Fix an empty episode picker after direct playback from Continue Watching by supporting Emby responses with `SeasonId` but no `ParentId`. Current-season selection, whole-series picking, and next-episode navigation now use the correct season. All 1016 native XCTest cases and a Release build pass; real-device picker and advance acceptance remain required on 176. Native only; Web/Docker remain v1.5.15
+
 ### TestFlight 2.0.0 (175) (2026-12-04)
 
 - Add whole-series episode selection and Next Episode to the Emby player: season switching, current-episode location, progress, and watched indicators. Direct playback from home also supports cross-season navigation, and the lock-screen next command uses the same transition

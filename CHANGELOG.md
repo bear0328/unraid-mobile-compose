@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (176)] - 2026-12-04
+
+### Fixed
+
+- Fix the episode picker incorrectly showing no playable episodes after direct playback from Home > Continue Watching. Support Emby episode responses that provide `SeasonId` without `ParentId`, using the correct season consistently for current-season selection, grouping, picker contents, and next-episode navigation
+- Preserve compatibility with legacy `ParentId` responses and disk caches. When season IDs are absent, select the season matching the current episode number instead of defaulting to season one
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Add regression coverage matching the real Emby 4.10.2 response shape. Full native XCTest 1016/1016 and a Release iOS-device-target build pass; real-device picker and automatic-advance acceptance remain required on 176
+
 ## [TestFlight 2.0.0 (175)] - 2026-12-04
 
 ### Added
