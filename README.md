@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (178) (2026-12-04)
+
+- Add dedicated media search to the player, covering every library accessible to the selected Emby/Jellyfin user with movie, series, episode, and music filters. Results open through existing detail, directory, and audio-queue flows
+- Include debounced input, incremental paging, stale-request isolation, and eight recent searches per server/user. Search history stays out of configuration backups, and no Unraid file-index read or disk wake occurs. All 1023 native XCTest cases pass; a real Emby search returns all 47 results, and dual-device simulator light/dark checks pass. Real-device interaction acceptance remains required on 178. Native only; Web/Docker remain v1.5.15
+
 ### TestFlight 2.0.0 (177) (2026-12-04)
 
 - Improve card separation with a cool-gray canvas, white cards, hairline borders, and subtle shadows in light mode, plus a blue-black canvas and layered gray-blue surfaces in dark mode. Increase Contrast is supported

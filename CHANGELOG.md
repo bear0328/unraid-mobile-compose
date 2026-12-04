@@ -2,6 +2,22 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (178)] - 2026-12-04
+
+### Added
+
+- Add a dedicated media-search page to the player home, searching every library accessible to the selected Emby/Jellyfin server user with filters for movies, series, episodes, and music
+- Open results through the existing detail, album/artist directory, and audio-queue flows. Support debounced input, incremental paging, deduplication, and recent searches isolated by server and user
+
+### Improved
+
+- Invalidate stale requests after query, filter, server, or user changes to prevent mixed results. Keep recent searches out of configuration backups; media search never reads the Unraid file index or spins up sleeping disks
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 1023/1023 passes. A real Emby search returns all 47 results without errors, and light/dark presentation checks pass on iPhone 17 Pro Max and iPad mini 7 simulators; real-device interaction acceptance remains required on 178
+
 ## [TestFlight 2.0.0 (177)] - 2026-12-04
 
 ### Improved
