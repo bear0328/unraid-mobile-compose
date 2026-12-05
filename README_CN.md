@@ -358,6 +358,11 @@ docker build -t unraid-mobile .
 - 宿主认证失败明确显示「API Key 不匹配」，可直接跳转编辑服务器；连接测试分别展示 GraphQL 与宿主授权，免费功能不受宿主未安装影响
 - 与 Web/Docker、compose-api v1.5.15 协调发布，完整 XCTest 965/965 通过
 
+### v1.5.16(2026-12-05)
+
+- 修复旧补充缓存覆盖新主缓存，导致 SearXNG 等容器的「有更新」标识在刷新或切换页签时闪现后消失的问题；同一镜像按检查时间选取新鲜结果
+- Web/Docker 与 compose-api 协调发布，宿主安装包同步更新，原生 TestFlight 不变；完整 Vitest 1955/1955 通过
+
 ### v1.5.15(2026-11-28)
 
 - 已有 `apikey` 时安装器默认保留 API Key，只有显式 `--reset-key` 才轮换，防止普通升级意外破坏 Web/App 的宿主授权

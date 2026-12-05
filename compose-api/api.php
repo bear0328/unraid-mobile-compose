@@ -1206,12 +1206,18 @@ function readImageUpdates(): array
     $base = readJsonFile(UPDATE_STATUS_FILE) ?? [];
     $extra = readJsonFile(UPDATE_EXTRA_STATUS_FILE) ?? [];
     $data = $base;
+    // 主缓存没有逐项时间戳,但其维护任务每次整体重写,文件 mtime 可作为同键比较基准。
+    // 补充缓存必须按该镜像自己的 checkedAt 比较:不能用文件 mtime(其他镜像补扫也会刷新它),
+    // 否则昨天更新后写入的 local=remote 会盖住主缓存今天发现的新远端 digest,更新徽章闪后即消失。
+    $baseCheckedAt = @filemtime(UPDATE_STATUS_FILE) ?: 0;
     foreach ($extra as $image => $entry) {
         if (!is_string($image) || !is_array($entry)) {
             continue;
         }
         $remote = $entry['remote'] ?? null;
-        $freshRemote = is_string($remote) && $remote !== '' && ($entry['status'] ?? null) !== 'stale';
+        $checkedAt = is_int($entry['checkedAt'] ?? null) ? $entry['checkedAt'] : 0;
+        $freshRemote = is_string($remote) && $remote !== ''
+            && ($entry['status'] ?? null) !== 'stale' && $checkedAt >= $baseCheckedAt;
         if (!array_key_exists($image, $data) || $freshRemote) {
             $data[$image] = $entry;
         }

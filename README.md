@@ -387,6 +387,11 @@ Full history in [CHANGELOG.md](CHANGELOG.md).
 - Host authentication failures now show API Key Mismatch with a direct Edit Server action. Connection checks separate GraphQL and host-agent authorization, while free features remain usable without a host agent
 - Coordinated with Web/Docker and compose-api v1.5.15; all 965 native XCTest cases pass
 
+### v1.5.16 (2026-12-05)
+
+- Fix stale supplemental cache data overriding newer primary results and making update badges for SearXNG and other containers disappear after refresh or tab switching; each image now uses the fresher checked result
+- Coordinated Web/Docker and compose-api release with an updated host package; the native TestFlight build is unchanged. All 1,955 Vitest cases pass
+
 ### v1.5.15 (2026-11-28)
 
 - The installer preserves an existing `apikey` by default and rotates it only with explicit `--reset-key`, preventing routine upgrades from breaking Web/App host authorization
