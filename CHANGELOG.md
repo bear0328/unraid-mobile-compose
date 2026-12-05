@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (190)] - 2026-12-05
+
+### Fixed
+
+- Fix a false “connection input changed” error when saving a verified Public route. Final save now uses the same `canSave` result as the button instead of dropping the Public address in a second validation
+
+### Notes
+
+- Add Public-address normalization and save-gate regression coverage; all 1069 native XCTest cases pass
+- Native app only; Web, Docker, and compose-api remain at v1.5.17, with no server deployment or install-script rerun needed
+
 ## [TestFlight 2.0.0 (189)] - 2026-12-05
 
 ### Added

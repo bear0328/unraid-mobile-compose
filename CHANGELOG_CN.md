@@ -2,6 +2,17 @@
 
 本文件记录项目的所有重要变更,格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [TestFlight 2.0.0 (190)] - 2026-12-05
+
+### 修复
+
+- 修复配置 Public 线路并通过连接测试后，保存误报「连接输入已变化」的问题；最终保存与按钮共用同一 `canSave` 校验，不再在第二次校验漏传 Public 地址
+
+### 说明
+
+- 新增 Public 地址归一化与保存门禁回归测试，完整 XCTest 1069/1069 通过
+- 仅原生更新；Web、Docker 和 compose-api 保持 v1.5.17，无需重复部署或重跑宿主安装脚本
+
 ## [TestFlight 2.0.0 (189)] - 2026-12-05
 
 ### 新增

@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (190) (2026-12-05)
+
+- Fix a false “connection input changed” error when saving a verified Public route. The Save button and final save action now share one validation result instead of dropping the Public address in the second check
+- Add Public-route save regression coverage; all 1069 native XCTest cases pass. Native only; Web/Docker/compose-api remain v1.5.17 with no server redeployment needed
+
 ### TestFlight 2.0.0 (189) (2026-12-05)
 
 - Add Local/Public routes for one Unraid server, with independent App/API and WebGUI addresses, automatic/manual switching, current-route diagnostics, and backward-compatible settings and backups; existing server URLs automatically become Local

@@ -236,6 +236,11 @@ docker build -t unraid-mobile .
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
 
+### TestFlight 2.0.0(190)(2026-12-05)
+
+- 修复配置 Public 线路后，连接测试成功但保存误报「连接输入已变化」的问题；保存按钮与最终保存共用同一校验结果，不再漏传 Public 地址
+- 新增 Public 地址保存回归测试，完整 XCTest 1069/1069 通过。仅原生更新，Web/Docker/compose-api 保持 v1.5.17，无需重复部署
+
 ### TestFlight 2.0.0(189)(2026-12-05)
 
 - 新增同一台 Unraid 的 Local / Public 双线路：独立 App/API 与 WebGUI 地址、自动／手动切换、当前线路与诊断；旧服务器地址自动作为 Local，现有配置与备份保持兼容
