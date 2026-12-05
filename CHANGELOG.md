@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (189)] - 2026-12-05
+
+### Added
+
+- Add Local/Public routes for one Unraid server with independent home and public App/API and WebGUI entries, automatic selection, Local-only/Public-only modes, manual switching, current-route visibility, and read-only diagnostics
+- Treat existing server URLs as Local automatically, include the new routes in configuration backups, and preserve legacy configurations and backups; no Tailscale-specific integration is included
+
+### Improved
+
+- Use the selected route across GraphQL, Compose, WebDAV, logs, files, License, configuration backup, and host tasks. Persistent clients share the verified address so the next request follows network or manual route changes directly
+- Retry only GET/HEAD and ordinary queries across routes after transport failures. Authentication and business errors do not switch routes; mutations, PUT, MOVE, and DELETE update only the next preferred route and are never replayed. No background polling is added
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.17, with no server deployment or install-script rerun needed
+- Full native XCTest 1068/1068 and simulator Settings checks pass. Real home Wi-Fi, cellular, public HTTPS/port-forwarding, and NAT-hairpin switching acceptance remains required
+
 ## [TestFlight 2.0.0 (188)] - 2026-12-05
 
 ### Fixed

@@ -236,6 +236,12 @@ docker build -t unraid-mobile .
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
 
+### TestFlight 2.0.0(189)(2026-12-05)
+
+- 新增同一台 Unraid 的 Local / Public 双线路：独立 App/API 与 WebGUI 地址、自动／手动切换、当前线路与诊断；旧服务器地址自动作为 Local，现有配置与备份保持兼容
+- GraphQL、Compose、WebDAV、日志、文件、License 与宿主任务统一选路，持久客户端共享已验证线路；仅只读请求在传输失败后补试，mutation／PUT／MOVE／DELETE 等写操作绝不跨线路自动重放，不新增后台轮询，不包含 Tailscale 专属集成
+- 完整 XCTest 1068/1068、模拟器设置页检查通过；真实家中／外出网络切换仍待验收。仅原生更新，Web/Docker/compose-api 保持 v1.5.17，无需重复部署
+
 ### TestFlight 2.0.0(188)(2026-12-05)
 
 - 警告已读且没有其他待处理事项时，自动隐藏总览「需要关注」区域，核心指标直接上移，不再常驻「未发现需要关注的事项」；出现新问题后自动恢复显示

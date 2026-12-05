@@ -265,6 +265,12 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (189) (2026-12-05)
+
+- Add Local/Public routes for one Unraid server, with independent App/API and WebGUI addresses, automatic/manual switching, current-route diagnostics, and backward-compatible settings and backups; existing server URLs automatically become Local
+- Unify GraphQL, Compose, WebDAV, logs, files, License, and host tasks on the selected route and share the verified route across persistent clients. Only read requests retry across routes after transport failures; mutations, PUT, MOVE, and DELETE are never replayed. No background polling or Tailscale-specific integration is added
+- All 1068 native XCTest cases and simulator Settings checks pass; real home/cellular network-switch acceptance remains required. Native only; Web/Docker/compose-api remain v1.5.17 with no server redeployment needed
+
 ### TestFlight 2.0.0 (188) (2026-12-05)
 
 - Automatically hide the dashboard attention section after warnings are read and no actionable items remain. Core metrics move up instead of leaving an all-clear placeholder, and the section returns when new issues require attention

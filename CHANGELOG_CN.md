@@ -2,6 +2,23 @@
 
 本文件记录项目的所有重要变更,格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [TestFlight 2.0.0 (189)] - 2026-12-05
+
+### 新增
+
+- 为同一台 Unraid 增加 Local / Public 双线路，App/API 与 WebGUI 均可配置独立家中、公网入口，支持自动选择、仅 Local、仅 Public、手动切换、当前线路显示与只读诊断
+- 旧服务器地址自动作为 Local，新增线路字段纳入配置备份，旧配置和旧备份保持兼容；不包含 Tailscale 专属集成
+
+### 改进
+
+- GraphQL、Compose、WebDAV、日志、文件、License、配置备份与宿主任务统一使用当前线路，持久客户端共享已验证地址，网络或手动切换后下一请求直接使用新首选线路
+- 仅 GET／HEAD 和普通查询在传输失败后补试另一线路；鉴权与业务错误不换路，mutation／PUT／MOVE／DELETE 等写操作只更新后续首选线路，绝不自动重放，不新增后台轮询
+
+### 说明
+
+- 仅原生更新；Web、Docker 和 compose-api 保持 v1.5.17，无需重复部署或重跑宿主安装脚本
+- 完整 XCTest 1068/1068、模拟器设置页检查通过；真实家中 Wi-Fi、外出蜂窝、公网 HTTPS／端口映射及 NAT 回环切换仍待验收
+
 ## [TestFlight 2.0.0 (188)] - 2026-12-05
 
 ### 修复
