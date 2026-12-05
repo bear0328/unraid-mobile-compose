@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (188)] - 2026-12-05
+
+### Fixed
+
+- Hide the dashboard attention section after its warning has been read and no actionable items remain, instead of leaving a persistent "No items need attention" placeholder. Core metrics move up automatically, and the section returns when a new warning, connection issue, array state, or active Parity check requires attention
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.17, with no server deployment or install-script rerun needed
+- Full native XCTest 1059/1059 passes with no failures, skips, or runtime warnings
+
 ## [TestFlight 2.0.0 (187)] - 2026-12-05
 
 ### Improved

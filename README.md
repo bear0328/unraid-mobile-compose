@@ -265,6 +265,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (188) (2026-12-05)
+
+- Automatically hide the dashboard attention section after warnings are read and no actionable items remain. Core metrics move up instead of leaving an all-clear placeholder, and the section returns when new issues require attention
+- All 1059 native XCTest cases pass with no failures, skips, or runtime warnings. Native only; Web/Docker/compose-api remain v1.5.17 with no server redeployment needed
+
 ### TestFlight 2.0.0 (187) (2026-12-05)
 
 - Consolidate native refresh scheduling: two-second dashboard live metrics, Pro-only 30-second CPU temperature, and failure backoff; remove resident container/Compose/VM/notification/log polling, open storage from snapshots, and add manual incremental log refresh
