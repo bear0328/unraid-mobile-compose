@@ -265,6 +265,12 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (187) (2026-12-05)
+
+- Consolidate native refresh scheduling: two-second dashboard live metrics, Pro-only 30-second CPU temperature, and failure backoff; remove resident container/Compose/VM/notification/log polling, open storage from snapshots, and add manual incremental log refresh
+- Stop all page and task-progress polling in the background. Foreground return refreshes only the visible page and reattaches long-running operations by their original job/request IDs without replaying mutations; exhausted observation budgets show an outcome-pending state
+- Pause player UI timers and periodic Emby progress reports while paused or backgrounded. All 1059 native XCTest cases and a Release build pass; real-device background, audio, and long-task acceptance remain required on 187. Native only; Web/Docker/compose-api remain v1.5.17
+
 ### TestFlight 2.0.0 (186) (2026-12-05)
 
 - Rebuild the native dashboard hierarchy around truthful server state, an attention summary, and fixed CPU/memory/network/array-storage cards with trends. Summaries expand and locate detailed cards, and a persistent editor supports detail ordering and collapsing

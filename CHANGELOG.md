@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (187)] - 2026-12-05
+
+### Improved
+
+- Rework native refresh scheduling around two-second dashboard live metrics and a Pro-only 30-second CPU-temperature loop, with 5/10/30/60-second failure backoff. System status, uptime, array state, memory/swap details, disk sleep state, and Parity now refresh only through their explicit entry, foreground, manual, or post-action paths
+- Remove resident polling for containers, Compose stacks, VMs, notification summaries, and full system logs. Storage opens from local snapshots without requests, shares and pools refresh manually, and container/VM logs add reentry-safe incremental refresh controls
+- Stop player UI timers and periodic Emby progress reports while paused or backgrounded. Real playback events can still send a single report, and queued non-forced periodic reports are discarded
+
+### Fixed
+
+- Suspend every page and task-progress polling loop in the background. Returning to the foreground refreshes only the visible page and reattaches host, Docker, Compose, plugin, CA, container-edit, and index tasks by their original job/request IDs without replaying mutations
+- Preserve task state across observation pauses, use fast polling for five minutes followed by ten-second slow polling, and show an outcome-pending state instead of reporting a server failure when the observation budget is exhausted
+- Prevent cancelled or invisible-page async responses from starting fallback requests, refreshing lists, triggering completion callbacks, or dispatching the next batch operation
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.17, with no server deployment or install-script rerun needed
+- Full native XCTest 1059/1059 and a Release build pass. Real-device background switching, background audio, and long-running server-task acceptance remain required on 187
+
 ## [TestFlight 2.0.0 (186)] - 2026-12-05
 
 ### Added
