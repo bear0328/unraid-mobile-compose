@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (186)] - 2026-12-05
+
+### Added
+
+- Reorganize the native dashboard around a live server-status hero, an attention summary, and fixed CPU, memory, network, and array-storage metric cards with lightweight trends
+- Add a persistent dashboard layout editor for ordering and collapsing detailed cards. Summary actions expand and scroll to the matching detail, while the fixed core matrix stays consistent
+- Use the v1.5.17 `dashboardmetrics` aggregate endpoint for per-second CPU and network deltas, with automatic legacy GraphQL fallback and stale-response isolation
+
+### Improved
+
+- Report online, cached, degraded, and offline states from actual data freshness instead of always showing Online. Show the last update time and distinguish temporary network failures from unsupported host capabilities
+- Keep disks on explicit-only loading without actively waking sleeping disks, retain 60-second container/VM polling, pause dashboard polling while layout editing is covered, and support iPhone two-column, iPad four-column, and accessibility single-column layouts
+
+### Notes
+
+- Best used with Web/Docker/compose-api v1.5.17 and the synchronized host package; older hosts retain the automatic fallback
+- Full native XCTest 1051/1051 and a Release build pass. iPhone 17 Pro Max and iPad mini 7 light/dark, accessibility, detail-navigation, and layout-editor checks pass; real-device interaction acceptance remains required on 186
+
 ## [1.5.17] - 2026-12-05
 
 ### Added
@@ -12,7 +30,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 ### Notes
 
 - No Web feature changes; Docker and compose-api advance to v1.5.17 and the host package must be synchronized. The aggregate endpoint does not read block devices or wake sleeping disks, and container/VM polling remains at 60 seconds
-- compose-api tests 159/159, PHP syntax, release-file SHA-256 checks, and full native XCTest 1051/1051 pass; real Unraid deployment verification is recorded with the release
+- All 1,957 Vitest cases, compose-api tests 159/159, PHP syntax, release-file SHA-256 checks, and full native XCTest 1051/1051 pass. Public raw-package hashes match; dev/prod run v1.5.17 with the same bundle, and the real Unraid host master/executed `api.php` hashes match v1.5.17. An isolated live-host request returns valid CPU, memory, network, power, and GPU fields without replacing the production API key
 
 ## [TestFlight 2.0.0 (185)] - 2026-12-05
 

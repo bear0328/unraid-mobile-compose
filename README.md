@@ -265,6 +265,12 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (186) (2026-12-05)
+
+- Rebuild the native dashboard hierarchy around truthful server state, an attention summary, and fixed CPU/memory/network/array-storage cards with trends. Summaries expand and locate detailed cards, and a persistent editor supports detail ordering and collapsing
+- Use the v1.5.17 aggregate endpoint for per-second CPU and real network deltas, with legacy fallback and stale-response isolation. Temporary network failures no longer appear as unsupported, and disks are never actively woken
+- All 1051 native XCTest cases and a Release build pass; iPhone/iPad light/dark, accessibility, detail-navigation, and layout-editor checks pass. Real-device interaction acceptance remains required on 186. Best used with Web/Docker/compose-api v1.5.17 and the synchronized host package
+
 ### v1.5.17 (2026-12-05)
 
 - Add the free read-only `dashboardmetrics` host endpoint, aggregating CPU ticks, memory, network counters, RAPL power, and GPU metrics for native per-second CPU and network deltas. Older hosts automatically retain the legacy GraphQL fallback
