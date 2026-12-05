@@ -35,6 +35,7 @@ declare(strict_types=1);
  *   GET  ?action=networkinfo                网卡状态与累积字节(直读 /proc/net/dev + /sys/class/net,
  *                                           不执行外部命令,计数字符串防 64 位精度损失)
  *   GET  ?action=systemmetrics              CPU RAPL 能量、分类内存与 Intel/NVIDIA GPU 只读指标
+ *   GET  ?action=dashboardmetrics           总览实时聚合:CPU/网卡累积计数、内存、RAPL 与 GPU,不读块设备
  *   GET  ?action=vminfo&vm=UUID             VM 静态配置(libvirt XML,旧名称寻址兼容)
  *   GET  ?action=vmstats&vm=UUID            VM CPU/内存/磁盘/网络原始计数器(domstats)
  *   GET  ?action=vmlog&vm=UUID&offset=N     QEMU/libvirt 日志字节游标增量读取(固定目录)
@@ -95,7 +96,7 @@ declare(strict_types=1);
  */
 
 // 与 package.json 同步；capabilities 报告当前执行的宿主后端版本,不能据此推断容器镜像版本。
-const APP_VERSION = '1.5.16';
+const APP_VERSION = '1.5.17';
 const PROJECTS_DIR = '/boot/config/plugins/compose.manager/projects';
 // 【续 49.2 2026-07-19】key 文件挪到 flash 盘统一路径 — 消灭最后一个 per-user 路径
 // (appdata 目录名因用户/容器名而异,/boot/config 全 unRAID 一致,api.php 由此零参数化)
@@ -823,6 +824,45 @@ function readSystemMetrics(): array
     return [
         'cpu' => readCpuPowerCounter(),
         'memory' => readMemoryBreakdown(),
+        'gpus' => readGpusCached(),
+    ];
+}
+
+/** CPU 累积 tick 只读 /proc/stat；客户端按相邻样本差分计算占用率。 */
+function readCpuCounters(): ?array
+{
+    foreach (@file('/proc/stat', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+        if (!preg_match('/^cpu\s+(.+)$/', $line, $matches)) {
+            continue;
+        }
+        $fields = preg_split('/\s+/', trim($matches[1]));
+        if (count($fields) < 5) {
+            return null;
+        }
+        $values = [];
+        foreach ($fields as $field) {
+            if (!is_numeric($field)) {
+                return null;
+            }
+            $values[] = (int) $field;
+        }
+        $idle = $values[3] + ($values[4] ?? 0);
+        return [
+            'totalTicks' => (string) array_sum($values),
+            'idleTicks' => (string) $idle,
+        ];
+    }
+    return null;
+}
+
+/** 总览实时聚合：只读 proc/sys/cgroup 与既有 GPU 缓存，不读取任何块设备。 */
+function readDashboardMetrics(): array
+{
+    return [
+        'cpu' => readCpuCounters(),
+        'power' => readCpuPowerCounter(),
+        'memory' => readMemoryBreakdown(),
+        'network' => readNetworkInfo(),
         'gpus' => readGpusCached(),
     ];
 }
@@ -5873,6 +5913,10 @@ if ($method === 'GET') {
 
     if ($action === 'systemmetrics') {
         ok(readSystemMetrics());
+    }
+
+    if ($action === 'dashboardmetrics') {
+        ok(readDashboardMetrics());
     }
 
     if ($action === 'vminfo') {

@@ -177,9 +177,9 @@ Web 与原生端支持 Community Applications 搜索、分类、详情、HTTPS `
 um_install_dir="$(mktemp -d /tmp/unraid-mobile-install.XXXXXX)" \
   && mkdir -p "$um_install_dir/scripts" "$um_install_dir/compose-api" \
   && curl -fsSL -o "$um_install_dir/scripts/bootstrap-host.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.5.16/scripts/bootstrap-host.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.5.17/scripts/bootstrap-host.sh \
   && curl -fsSL -o "$um_install_dir/compose-api/install-compose-api.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.5.16/compose-api/install-compose-api.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.5.17/compose-api/install-compose-api.sh \
   && bash "$um_install_dir/scripts/bootstrap-host.sh"
 ```
 
@@ -235,6 +235,11 @@ docker build -t unraid-mobile .
 ## 更新日志
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
+
+### v1.5.17(2026-12-05)
+
+- 新增免费只读 `dashboardmetrics` 宿主端点，聚合 CPU tick、内存、网卡计数、RAPL 功耗和 GPU 指标，供原生总览逐秒差分 CPU 与真实网络速率；旧宿主自动保留原 GraphQL 降级链路
+- Web 功能无变化；Docker 与 compose-api 更新至 v1.5.17，宿主需同步安装包。端点不读取块设备、不主动唤醒休眠盘，容器与 VM 仍保持 60 秒轮询边界
 
 ### TestFlight 2.0.0(181)(2026-12-05)
 

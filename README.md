@@ -203,9 +203,9 @@ existing installer. The installer downloads the remaining agent files, verifying
 um_install_dir="$(mktemp -d /tmp/unraid-mobile-install.XXXXXX)" \
   && mkdir -p "$um_install_dir/scripts" "$um_install_dir/compose-api" \
   && curl -fsSL -o "$um_install_dir/scripts/bootstrap-host.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.5.16/scripts/bootstrap-host.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.5.17/scripts/bootstrap-host.sh \
   && curl -fsSL -o "$um_install_dir/compose-api/install-compose-api.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.5.16/compose-api/install-compose-api.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.5.17/compose-api/install-compose-api.sh \
   && bash "$um_install_dir/scripts/bootstrap-host.sh"
 ```
 
@@ -264,6 +264,11 @@ docker build -t unraid-mobile .
 ## Changelog
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
+
+### v1.5.17 (2026-12-05)
+
+- Add the free read-only `dashboardmetrics` host endpoint, aggregating CPU ticks, memory, network counters, RAPL power, and GPU metrics for native per-second CPU and network deltas. Older hosts automatically retain the legacy GraphQL fallback
+- No Web feature changes. Docker and compose-api advance to v1.5.17 and the host package must be synchronized. The endpoint never reads block devices or wakes sleeping disks; container and VM polling remains at 60 seconds
 
 ### TestFlight 2.0.0 (181) (2026-12-05)
 

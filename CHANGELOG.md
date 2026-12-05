@@ -2,6 +2,55 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.5.17] - 2026-12-05
+
+### Added
+
+- Add a free read-only `dashboardmetrics` compose-api endpoint that returns CPU cumulative ticks, memory, network cumulative counters, RAPL power, and GPU metrics in one request, allowing the native dashboard to derive per-second CPU usage and real network rates
+- Fall back to the legacy GraphQL live-metrics path when an older host explicitly reports an unknown action, without probing again every second or allowing a slower legacy response to overwrite a newer aggregate snapshot
+
+### Notes
+
+- No Web feature changes; Docker and compose-api advance to v1.5.17 and the host package must be synchronized. The aggregate endpoint does not read block devices or wake sleeping disks, and container/VM polling remains at 60 seconds
+- compose-api tests 159/159, PHP syntax, release-file SHA-256 checks, and full native XCTest 1051/1051 pass; real Unraid deployment verification is recorded with the release
+
+## [TestFlight 2.0.0 (185)] - 2026-12-05
+
+## [TestFlight 2.0.0 (185)] - 2026-12-05
+
+### Added
+
+- Use Emby/Jellyfin Next Up for the series primary action, including cross-season playback independent of the season being browsed. Fall back to the existing episode-selection rules when Next Up is unavailable, empty, or has no playable source
+- Add section-specific retry actions on the media home page while retaining the last usable Continue Watching and Latest Content snapshots after partial failures
+
+### Improved
+
+- Prioritize Continue Watching on the media home page, add watched percentage and remaining time to resume cards, and make library shortcuts more compact
+- Share the same resume decision between detail-page presentation and actual playback, show the real resume position in the primary button, and reorganize playback technical details into summary, current tracks, collapsed additional tracks, advanced statistics, and metadata
+- Confirm real video frames or audible output separately from player readiness, clear buffering only after actual output progresses, detect stalled playback, and provide privacy-safe playback diagnostics without changing Direct Play, STRM session retention, or progress-report barriers
+- Improve update-progress readability with two-line item names, dedicated source subtitles, and consistent category/action progress rows
+
+### Fixed
+
+- Keep player top and bottom controls inside narrow screens when long episode summaries and a next-episode action are present, preserving all control hit targets
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.16, with no server deployment or install-script rerun needed
+- Full native XCTest 1048/1048 and a Release build pass. iPhone 17 Pro Max and iPad mini 7 presentation checks cover the media home and cross-season detail page; real Emby, MKV STRM, and real-device playback acceptance remain required on 185
+
+## [TestFlight 2.0.0 (184)] - 2026-12-05
+
+### Improved
+
+- Rename the host version reference to App Verified Version. Matching versions now show Compatible, No Sync Needed, while a newer host explicitly shows Host Version Is Newer Than App Verified Version, avoiding the implication that both version numbers must match exactly
+- Older hosts still receive the existing sync prompt; only shared version comparison and presentation copy change, with no upgrade-behavior changes
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.16, with no server deployment or install-script rerun needed
+- Full native XCTest 1038/1038 with zero failures, skips, or runtime warnings; real-device interaction acceptance remains required on 184
+
 ## [1.5.16] - 2026-12-05
 
 ### Fixed
