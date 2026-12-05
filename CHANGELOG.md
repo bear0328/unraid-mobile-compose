@@ -2,6 +2,43 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.5.16] - 2026-12-05
+
+### Fixed
+
+- Prevent stale supplemental image-update entries from overriding newer primary cache data and incorrectly removing container update badges. Select the fresher result for each image using its own check time and the primary cache modification time, so SearXNG and other containers no longer show an update briefly and then lose it after refresh or tab switching
+
+### Notes
+
+- No Web feature changes; Docker and compose-api advance to v1.5.16 and the host package must be updated. The native TestFlight build is unchanged
+- All 1,955 Vitest cases pass; the real Unraid cache confirms that SearXNG remains correctly identified as updatable
+
+## [TestFlight 2.0.0 (183)] - 2026-12-05
+
+### Improved
+
+- Unify the container and storage segment menus: both pages keep a fixed page title and show the current segment name with a chevron. Switching between Containers, Compose Stacks, and VMs no longer changes the large title, and the current segment stays visible after the title collapses
+- Rework plugin management with the same status-card filtering as the containers page: an All/Updatable overview card, updatable plugins grouped first, combined search and filtering, and the update-all button moved into the overview card
+- Remove the standalone section titles from the dashboard disk and parity cards, matching the memory and network cards
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 1037/1037 and a Release build pass. Container segments, storage, and plugin management are checked on iPhone 17 Pro Max and iPad mini 7; real-device interaction acceptance remains required on 183
+
+## [TestFlight 2.0.0 (182)] - 2026-12-05
+
+### Improved
+
+- Refine native refresh scheduling: load full dashboard data on entry, foreground return, and manual refresh; run the 10-second status loop and 1-second live loop only while the dashboard is visible and the app is active. Poll containers and VMs at 60 seconds within their visible scopes, and poll notifications only in the foreground
+- Move plugin update prompts exclusively to Settings → Plugin Management. Show the update count and up to two full plugin names with proper wrapping, and remove the duplicate dashboard card while retaining the global-search navigation entry
+- Remove the obsolete polling-interval setting and its configuration-backup field
+
+### Notes
+
+- Native app only; Web, Docker, and compose-api remain at v1.5.15, with no server deployment or install-script rerun needed
+- Full native XCTest 1036/1036 and a Release build pass. Long-name presentation is checked on iPhone 17 Pro Max, with an iPad mini 7 settings-layout check; real-device interaction acceptance remains required on 182
+
 ## [TestFlight 2.0.0 (181)] - 2026-12-05
 
 ### Added
