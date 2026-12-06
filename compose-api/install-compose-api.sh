@@ -52,7 +52,7 @@ host_path() { printf '%s%s' "$HOST_ROOT" "$1"; }
 PLUGIN_CLI="$(host_path /usr/local/sbin/plugin)"
 COMPOSE_PLUGIN_FILE="$(host_path /var/log/plugins/compose.manager.plg)"
 # 【续 50 D4-1】下载的 api.php 做 sha256 校验(防下载源被篡改);改动 api.php 后必须同步更新此值
-EXPECTED_API_SHA256="24de959ef9fc4330461875661127ec4f3f2cdeee101759471ff0c885135e59cc"
+EXPECTED_API_SHA256="192d232645a1144a722fa01c8072f97e8819fdc8e076321be6cca6d02b613296"
 EXPECTED_WORKER_SHA256="af1e7ca0db4807feebc6ba564c9630ee8d41580a6787ee8c28df90ca4849b150"
 
 PLUGIN_DIR="$(host_path /boot/config/plugins/unraid-mobile)"

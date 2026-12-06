@@ -1267,26 +1267,53 @@ function readImageUpdates(): array
         return [];
     }
 
-    // 本地真实 digest:逐候选 `docker image inspect` 取 RepoDigests[0]——
-    // 与 webGui inspectLocalVersion 同语义(tag 当前解析值)。
+    // 本地真实 digest 集合:逐候选 `docker image inspect` 取全部 RepoDigests。
     // 【续 112.3】不能用 docker images 的行输出:同一 image ID 多 RepoDigest 时
-    // (tag 被推重过同内容新 digest)会同 repo:tag 吐多行,取错行 → 假阳性
-    // (postgres:17-alpine 实证:tag 解析值 18cfe3e==remote 已最新,
-    //  旧 digest d4bb0a8 行干扰)。逐 ref inspect,单个失败只跳过该项。
-    $actualLocalOf = static function (string $image): ?string {
+    // (tag 被推重过同内容新 digest)会同 repo:tag 吐多行,取错行 → 假阳性。
+    // 【续 150】也不能只取 RepoDigests[0] 做等值比较:同一 image ID 的 RepoDigests
+    // 顺序不保证「tag 当前解析值」排第一。postgres:16-alpine 实证(2026-12-06):
+    // 本地两条 digest = [旧 index 1d5b02d3, 当前 index f2f98726],
+    // 远端 tag 解析值恰为 f2f98726(且两个 index 的 amd64 manifest 完全相同
+    // = 9d9e487c,Docker Hub 只是重推 index 换 attestation),
+    // `docker pull` 明确报 "Image is up to date",
+    // 但取 [0]=1d5b02d3 与远端比 → 恒不相等 → 更新徽章永远亮着(假阳性)。
+    // 正确口径:远端 digest 是否已包含在本地 digest 集合中
+    // → 包含即本地已是该内容(无更新);不包含才是真有新内容。
+    $actualLocalOf = static function (string $image): ?array {
         $out = [];
         @exec(
             PATH_ENV . ' ' . DOCKER . ' image inspect ' . escapeshellarg($image)
-            . " --format '{{index .RepoDigests 0}}' 2>/dev/null",
+            . " --format '{{json .RepoDigests}}' 2>/dev/null",
             $out
         );
-        $repoDigest = trim((string) ($out[0] ?? ''));
-        $at = strpos($repoDigest, '@');
-        if ($at === false) {
+        $raw = trim((string) ($out[0] ?? ''));
+        if ($raw === '') {
             return null;
         }
-        $digest = substr($repoDigest, $at + 1);
-        return $digest !== '' ? $digest : null;
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) {
+            // 老格式兜底:单值 repo@sha256:xxx
+            $at = strpos($raw, '@');
+            if ($at === false) {
+                return null;
+            }
+            $decoded = [$raw];
+        }
+        $digests = [];
+        foreach ($decoded as $entry) {
+            if (!is_string($entry)) {
+                continue;
+            }
+            $at = strpos($entry, '@');
+            if ($at === false) {
+                continue;
+            }
+            $digest = substr($entry, $at + 1);
+            if ($digest !== '') {
+                $digests[$digest] = true;
+            }
+        }
+        return $digests === [] ? null : array_keys($digests);
     };
 
     $updates = [];
@@ -1302,7 +1329,9 @@ function readImageUpdates(): array
         $actualLocal = $remote !== null ? $actualLocalOf($image) : null;
 
         if ($actualLocal !== null && $remote !== null) {
-            $hasUpdate = $actualLocal !== $remote; // 实测 local vs 缓存 remote
+            // 集合成员判定:远端 digest 已在本机 digest 集合内 → 本地已是该内容,无更新。
+            // 不做等值比较(同一 image ID 多 RepoDigest,顺序不保证当前 tag 值排第一)。
+            $hasUpdate = !in_array($remote, $actualLocal, true);
         } else {
             $local = $entry['local'] ?? null;
             if (is_string($local) && $local !== '' && $remote !== null) {

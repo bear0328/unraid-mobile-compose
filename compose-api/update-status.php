@@ -202,28 +202,59 @@ foreach ($images as $img) {
     if (!str_contains($key, '/')) {
         $key = 'library/' . $key;
     }
-    // 当前本地 RepoDigest(形如 repo@sha256:...;本地构建/无 digest 的镜像跳过)
+    // 当前本地 RepoDigest 集合(形如 repo@sha256:...;本地构建/无 digest 的镜像跳过)
+    // 【续 150】取全部而非 [0]:同一 image ID 的 RepoDigests 顺序不保证 tag 当前解析值排第一,
+    // 取 [0] 会把旧 index 当成"当前本地 digest"写回缓存,污染 local/remote 比较口径。
     $out = [];
     exec(
         '/usr/bin/docker image inspect ' . escapeshellarg($img)
-        . " --format '{{index .RepoDigests 0}}' 2>/dev/null",
+        . " --format '{{json .RepoDigests}}' 2>/dev/null",
         $out
     );
-    $repoDigest = trim((string) ($out[0] ?? ''));
-    $at = strpos($repoDigest, '@');
-    if ($at === false) {
+    $raw = trim((string) ($out[0] ?? ''));
+    if ($raw === '') {
         continue;
     }
-    $digest = substr($repoDigest, $at + 1); // 'sha256:...'
-    if ($digest === '') {
+    $decoded = json_decode($raw, true);
+    if (!is_array($decoded)) {
+        $at = strpos($raw, '@');
+        $decoded = $at === false ? [] : [$raw];
+    }
+    $digests = [];
+    foreach ($decoded as $entry) {
+        if (!is_string($entry)) {
+            continue;
+        }
+        $at = strpos($entry, '@');
+        if ($at === false) {
+            continue;
+        }
+        $digest = substr($entry, $at + 1); // 'sha256:...'
+        if ($digest !== '') {
+            $digests[$digest] = true;
+        }
+    }
+    if ($digests === []) {
         continue;
     }
+    $digest = (string) array_key_first($digests);
     $currentDigests[$key] = $digest;
-    if (isset($data[$key]) && is_array($data[$key])
-        && (($data[$key]['local'] ?? null) !== $digest || ($data[$key]['remote'] ?? null) !== $digest)) {
-        $data[$key]['local'] = $digest;
-        $data[$key]['remote'] = $digest;
-        $changed = true;
+    if (isset($data[$key]) && is_array($data[$key])) {
+        $knownRemote = is_string($data[$key]['remote'] ?? null) ? $data[$key]['remote'] : '';
+        // 远端 digest 已在本机集合内 → 本地已是该内容(这就是 pull 成功后的目标值),
+        // 回写 local=remote=该值,徽章清除;不在集合内说明缓存里的 remote 陈旧,保持不动。
+        if ($knownRemote !== '' && isset($digests[$knownRemote])) {
+            if (($data[$key]['local'] ?? null) !== $knownRemote
+                || ($data[$key]['remote'] ?? null) !== $knownRemote) {
+                $data[$key]['local'] = $knownRemote;
+                $data[$key]['remote'] = $knownRemote;
+                $changed = true;
+            }
+        } elseif ($knownRemote === '') {
+            $data[$key]['local'] = $digest;
+            $data[$key]['remote'] = $digest;
+            $changed = true;
+        }
     }
 }
 
