@@ -2,6 +2,17 @@
 
 本文件记录项目的所有重要变更,格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.7.1] - 2026-12-13
+
+### 修复
+
+- 将已过时的 Compose 发布链改为 DockerMan 模板预检和 Unraid 官方 `update_container`，使用不可变版本标签，支持 HTTP/version/bundle 校验、失败自动回滚，并保留原启停状态与 restart 策略
+- 插件首次创建容器后显式启动；仅对 Label、镜像和模板均一致的项目自有半成品容器允许安全重试，已有 external 部署保持不动
+
+### 说明
+
+- 真实 Unraid dev 正常更新与强制回滚演练、整机重启、完整 Web/宿主测试 1987 项、lint 和生产构建均通过；prod 与独立 License 服务保持健康
+
 ## [1.7.0] - 2026-12-13
 
 ### 新增

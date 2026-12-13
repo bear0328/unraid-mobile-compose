@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.7.1] - 2026-12-13
+
+### Fixed
+
+- Replace the obsolete Compose release path with preflighted DockerMan template updates through Unraid's official `update_container`, including immutable version tags, HTTP/version/bundle checks, automatic rollback, and preservation of the original running and restart states
+- Start newly created plugin containers explicitly and allow safe retries only for plugin-owned incomplete containers whose label, image and template match; external deployments remain untouched
+
+### Notes
+
+- Real Unraid dev update and forced-rollback drills, a full-host reboot, all 1987 Web/host tests, lint and production builds pass; prod and the independent License service remain healthy
+
 ## [1.7.0] - 2026-12-13
 
 ### Added

@@ -19,7 +19,7 @@ Compose/CPU 温度(Pro)需安装独立 Unraid Mobile 宿主插件；新插件不
   <WebUI>http://[IP]:[PORT:80]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/templates/unraid-mobile.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/public/icon-512.png</Icon>
-  <ExtraParams/>
+  <ExtraParams>--restart=unless-stopped</ExtraParams>
   <PostArgs/>
   <CPUset/>
   <DonateText>喜欢这个项目?购买 Pro 是对开发最直接的支持。</DonateText>
