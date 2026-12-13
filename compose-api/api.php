@@ -193,7 +193,7 @@ const ARRAY_VAR_FILE = '/var/local/emhttp/var.ini';
 // Pro 后端二次授权:完整 key 仅随本机请求进入 PHP,不写日志/不落盘;
 // 中心与本机持久凭证都只保存 SHA-256(key) + SHA-256(flashGuid)。
 const LICENSE_PUBLIC_KEY_B64U = 'BBz7qrzF-TaE-alABvbNyn4bVGEmpLZtW7B-_V0yslZ8wglJqV4zhEB3sXgp6kOe8f4E_zfm8rFJU1AvkA2X3K8';
-const LICENSE_BIND_URL = 'https://mobile.bearsound.top:16666/license-api/v1/license/bind';
+const LICENSE_BIND_URL = 'https://license.bearsound.top:16666/v1/license/bind';
 const LICENSE_RECEIPT_FILE = '/boot/config/plugins/unraid-mobile/license-backend-binding.json';
 const PRO_GET_ACTIONS = [
     'cputemp', 'vminfo', 'vmstats', 'vmlog',
@@ -500,14 +500,14 @@ function licenseReceiptMatches(array $record): bool
     return true;
 }
 
-function licenseCenterBind(array $record): string
+function licenseCenterBind(array $record): array
 {
     if (!function_exists('curl_init')) {
-        return 'unavailable';
+        return ['result' => 'unavailable'];
     }
     $curl = curl_init(LICENSE_BIND_URL);
     if ($curl === false) {
-        return 'unavailable';
+        return ['result' => 'unavailable'];
     }
     curl_setopt_array($curl, [
         CURLOPT_POST => true,
@@ -522,14 +522,19 @@ function licenseCenterBind(array $record): string
     $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
     curl_close($curl);
     if ($status === 409) {
-        return 'mismatch';
+        return ['result' => 'mismatch'];
     }
-    if (!is_string($response) || $status !== 200) {
-        return 'unavailable';
+    if (!is_string($response)) {
+        return ['result' => 'unavailable'];
+    }
+    if ($status !== 200) {
+        return ['result' => 'http_error', 'httpStatus' => $status];
     }
     $body = json_decode($response, true);
     $result = is_array($body) ? ($body['status'] ?? '') : '';
-    return in_array($result, ['bound', 'active'], true) ? 'bound' : 'unavailable';
+    return in_array($result, ['bound', 'active'], true)
+        ? ['result' => 'bound']
+        : ['result' => 'invalid_response'];
 }
 
 function licenseWriteReceipt(array $record): void
@@ -565,13 +570,24 @@ function requireProLicense(): void
     if (licenseReceiptMatches($record)) {
         return; // 本机已完成首次授权,后续完全离线,不访问中心。
     }
-    $result = licenseCenterBind($record);
+    $binding = licenseCenterBind($record);
+    $result = $binding['result'];
     if ($result === 'mismatch') {
         fail(403, '本 License 已绑定其他 unRAID 服务器');
     }
+    // 403 不会被 dockerupdate 的旧 GraphQL 兼容降级误认为"后端不可用"。
+    if ($result === 'http_error') {
+        $status = (int) $binding['httpStatus'];
+        if (in_array($status, [502, 503, 504], true)) {
+            fail(403, "License 激活服务暂时不可用(HTTP {$status}),请稍后重试");
+        }
+        fail(403, "License 激活服务请求失败(HTTP {$status}),请稍后重试或联系作者");
+    }
+    if ($result === 'invalid_response') {
+        fail(403, 'License 激活服务返回异常,请稍后重试或联系作者');
+    }
     if ($result !== 'bound') {
-        // 403 不会被 dockerupdate 的旧 GraphQL 兼容降级误认为"后端不可用"。
-        fail(403, '本机后端首次确认 Pro 授权需要联网,请联网后重试');
+        fail(403, '无法连接 License 激活服务,请检查网络后重试');
     }
     licenseWriteReceipt($record);
 }

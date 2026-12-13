@@ -257,6 +257,11 @@ docker build -t unraid-mobile .
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
 
+### v1.7.3(2026-12-13)
+
+- Web、原生 App 和宿主 PHP 默认激活入口切换到独立 License 服务，不再依赖 Web dev/prod 容器；旧入口仅保留过渡兼容
+- 区分网络失败、502/503/504、其他 HTTP 错误和异常响应，不再把服务故障统一误报为断网；绑定安全与离线恢复策略不变
+
 ### v1.7.2(2026-12-13)
 
 - 新增完全隔离的本地 dev 插件和容器部署链；dev 产物只在本机构建和直接部署，不上传 GitHub 或 Docker Hub

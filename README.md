@@ -286,6 +286,11 @@ docker build -t unraid-mobile .
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### v1.7.3 (2026-12-13)
+
+- Switch Web, native and host PHP first activation to the independent License service, removing the dependency on Web dev/prod containers; retain the old endpoint only for transition compatibility
+- Distinguish network failures, HTTP 502/503/504, other HTTP errors and invalid responses instead of blaming every service failure on the network; binding security and offline recovery remain unchanged
+
 ### v1.7.2 (2026-12-13)
 
 - Add an isolated local dev plugin and container pipeline; dev artifacts are built and deployed locally without GitHub or Docker Hub uploads
