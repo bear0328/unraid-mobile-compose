@@ -2,6 +2,18 @@
 
 本文件记录项目的所有重要变更,格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.7.0] - 2026-12-13
+
+### 新增
+
+- 全新插件安装自动准备 Docker 模板、默认目录和挂载并创建应用容器；设置页提供状态、启停和失败重试，Docker 未就绪不回滚插件
+- Web 与原生支持显式挂载的 Unassigned Devices、SMB/NFS 远程位置和 `/mnt/custom/<名称>` 自定义目录，按实际 `ro/rw` 权限显示只读或 Pro 写操作
+
+### 变更
+
+- 已有 Docker、Compose 容器或用户模板保持 external，不接管、不覆盖；插件升级和重启不自动拉取镜像或重建容器，Docker 模板仍是端口、路径和挂载的唯一配置来源
+- 额外存储使用独立认证 DAV 入口；写权限由 Docker 实际挂载决定，保留路径穿越防护、CSP sandbox 和 nosniff
+
 ## [1.6.0] - 2026-12-13
 
 ### 新增

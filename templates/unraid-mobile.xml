@@ -14,7 +14,7 @@
 文档: https://github.com/bear0328/unraid-mobile &#xD;
 &#xD;
 文件管理和系统日志使用认证目录中的 bcrypt 凭据。可选挂载两个明文密码 secret,启动时自动生成或更新哈希;未提供 secret 时容器仍可启动。&#xD;
-Compose/CPU 温度(Pro)需先在宿主运行 scripts/bootstrap-host.sh 安装 compose-api(会改 /boot/config/go,有风险提示)。</Overview>
+Compose/CPU 温度(Pro)需安装独立 Unraid Mobile 宿主插件；新插件不会新增或修改 /boot/config/go 启动钩子。</Overview>
   <Category>Tools:Utilities</Category>
   <WebUI>http://[IP]:[PORT:80]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/templates/unraid-mobile.xml</TemplateURL>
@@ -37,5 +37,7 @@ Compose/CPU 温度(Pro)需先在宿主运行 scripts/bootstrap-host.sh 安装 co
   <Config Name="缓存盘" Target="/mnt/cache" Default="/mnt/cache" Mode="rw" Description="文件管理(cache 池)用;不需要可删本行" Type="Path" Display="advanced-hide" Required="false" Mask="false">/mnt/cache</Config>
   <Config Name="磁盘只读浏览" Target="/mnt" Default="/mnt" Mode="ro" Description="硬盘页签磁盘/缓存池只读浏览用(不唤醒休眠盘);ro 不传播新增子挂载,新加盘/池需 recreate 才可见;不需要可删本行" Type="Path" Display="advanced-hide" Required="false" Mask="false">/mnt</Config>
   <Config Name="宿主日志目录" Target="/hostlog" Default="/var/log" Mode="ro" Description="Logs 页用;不需要可删本行" Type="Path" Display="advanced-hide" Required="false" Mask="false">/var/log</Config>
-  <Config Name="php-fpm socket" Target="/hostrun/php-fpm.sock" Default="/var/run/php-fpm.sock" Mode="rw" Description="Compose/CPU 温度(Pro)用,还需宿主装 compose-api;不需要可删本行" Type="Path" Display="advanced-hide" Required="false" Mask="false">/var/run/php-fpm.sock</Config>
+  <Config Name="php-fpm socket" Target="/hostrun/php-fpm.sock" Default="/var/run/php-fpm.sock" Mode="rw" Description="Compose/CPU 温度(Pro)用,还需安装 Unraid Mobile 宿主插件;不需要可删本行" Type="Path" Display="advanced-hide" Required="false" Mask="false">/var/run/php-fpm.sock</Config>
+  <Config Name="Unassigned Devices" Target="/mnt/disks" Default="/mnt/disks" Mode="ro" Description="默认只读;需要写操作时请明确改为 rw" Type="Path" Display="advanced-hide" Required="false" Mask="false"></Config>
+  <Config Name="远程挂载" Target="/mnt/remotes" Default="/mnt/remotes" Mode="ro" Description="SMB/NFS 远程挂载,默认只读" Type="Path" Display="advanced-hide" Required="false" Mask="false"></Config>
 </Container>

@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.7.0] - 2026-12-13
+
+### Added
+
+- Fresh plugin installations now prepare a Docker template, default directories and mounts, and create the application container; the settings page provides status, start/stop and retry without rolling back the plugin when Docker is unavailable
+- Web and native support explicitly mounted Unassigned Devices, SMB/NFS remote locations and `/mnt/custom/<name>` directories, exposing read-only or Pro write actions according to actual `ro/rw` mount permissions
+
+### Changed
+
+- Existing Docker/Compose containers and user templates remain external and are never adopted or overwritten; plugin upgrades and reboots do not pull images or recreate containers, and the Docker template remains the sole source for ports, paths and mounts
+- Additional storage uses a separate authenticated DAV endpoint; Docker mount permissions enforce writes, with path-traversal protection, CSP sandbox and nosniff retained
+
 ## [1.6.0] - 2026-12-13
 
 ### Added
