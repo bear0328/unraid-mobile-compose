@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.7.4] - 2026-12-14
+
+### Fixed
+
+- Prevent an Unraid main update-cache rewrite from temporarily overriding fresh post-update entries with an old remote digest, which repeatedly showed “update available” for containers that had already been updated
+- Immediately recheck image entries older than a rewritten main cache instead of letting a freshly written supplemental cache file and the normal 24-hour TTL block the scan; other images retain their existing check cadence with no resident polling
+
+### Notes
+
+- This is a Web/Docker/host-plugin backend fix only; the native app does not need an update and no new TestFlight build is uploaded
+
 ## [1.7.3] - 2026-12-13
 
 ### Changed

@@ -94,7 +94,7 @@ declare(strict_types=1);
  */
 
 // 与 package.json 同步；capabilities 报告当前执行的宿主后端版本,不能据此推断容器镜像版本。
-const APP_VERSION = '1.7.3';
+const APP_VERSION = '1.7.4';
 const PROJECTS_DIR = '/boot/config/plugins/compose.manager/projects';
 // 【续 49.2 2026-07-19】key 文件挪到 flash 盘统一路径 — 消灭最后一个 per-user 路径
 // (appdata 目录名因用户/容器名而异,/boot/config 全 unRAID 一致,api.php 由此零参数化)
@@ -1215,6 +1215,7 @@ function readVmLog(string $vm, int $offset): array
 function scheduleImageUpdateScan(array $extra): void
 {
     $interval = UPDATE_SCAN_INTERVAL;
+    $baseCheckedAt = @filemtime(UPDATE_STATUS_FILE) ?: 0;
     foreach ($extra as $entry) {
         if (!is_array($entry)) {
             continue;
@@ -1222,6 +1223,13 @@ function scheduleImageUpdateScan(array $extra): void
         $remote = $entry['remote'] ?? null;
         if (!is_string($remote) || $remote === '' || ($entry['status'] ?? null) === 'stale') {
             $interval = min($interval, UPDATE_SCAN_RETRY_INTERVAL);
+        }
+        // 主缓存整体重写会刷新文件 mtime，使所有同键主缓存项暂时覆盖补充缓存。
+        // 更新后补充缓存文件本身也可能刚被回写，不能仅凭其 mtime 跳过补扫；
+        // 逐项 checkedAt 早于主缓存时立即复查，并让 worker 绕过这些项的常规 TTL。
+        $checkedAt = is_int($entry['checkedAt'] ?? null) ? $entry['checkedAt'] : 0;
+        if ($checkedAt < $baseCheckedAt) {
+            $interval = 0;
         }
     }
     $checkedAt = @filemtime(UPDATE_EXTRA_STATUS_FILE);
@@ -1243,7 +1251,7 @@ function scheduleImageUpdateScan(array $extra): void
     @fclose($lock);
     exec(
         PATH_ENV . ' nohup /usr/bin/php ' . escapeshellarg(__DIR__ . '/update-status.php')
-        . ' --scan > /dev/null 2>&1 &'
+        . ' --scan --after ' . $baseCheckedAt . ' > /dev/null 2>&1 &'
     );
 }
 

@@ -12,7 +12,8 @@
  *       php update-status.php --image <ref>   — 单镜像容器更新后
  *       php update-status.php --compose <project> <working_dir> <config_file>...
  *                                               — 外部 Compose,保留项目与多配置文件参数
- *       php update-status.php --scan          — 独立复查全部当前镜像
+ *       php update-status.php --scan [--after UNIX_TS]
+ *                                               — 独立复查全部当前镜像;after 之前的缓存项绕过常规 TTL
  * 无参数 / 无镜像 → 静默 exit 0;主缓存缺失或损坏时仍同步补充缓存(绝不影响主流程)
  */
 
@@ -63,7 +64,7 @@ function syncExtraImageUpdates(string $extraStatusFile, string $lockFile, array 
     }
 }
 
-function scanImageUpdates(string $extraStatusFile, string $lockFile): void
+function scanImageUpdates(string $extraStatusFile, string $lockFile, int $refreshIfCheckedBefore = 0): void
 {
     $lock = @fopen($lockFile, 'c');
     if ($lock === false || !@flock($lock, LOCK_EX | LOCK_NB)) {
@@ -104,7 +105,10 @@ function scanImageUpdates(string $extraStatusFile, string $lockFile): void
             $needsRetry = $oldRemote === null || ($old['status'] ?? null) === 'stale';
             $ttl = $needsRetry ? SCAN_RETRY_TTL : SCAN_SUCCESS_TTL;
             $checkedAt = $old !== null && is_int($old['checkedAt'] ?? null) ? $old['checkedAt'] : 0;
-            if ($old !== null && $checkedAt > 0 && time() - $checkedAt < $ttl) {
+            // 主缓存整体重写后，较早的补充缓存项必须重新查远端；否则常规 24h TTL
+            // 会让主缓存里的旧 remote 再次覆盖刚更新完的镜像，更新徽章反复出现。
+            if ($old !== null && $checkedAt >= $refreshIfCheckedBefore
+                && $checkedAt > 0 && time() - $checkedAt < $ttl) {
                 $extra[$image] = $old;
                 continue;
             }
@@ -143,7 +147,11 @@ function scanImageUpdates(string $extraStatusFile, string $lockFile): void
 }
 
 if ($argv[1] === '--scan') {
-    scanImageUpdates($extraStatusFile, $scanLockFile);
+    $afterIndex = array_search('--after', $argv, true);
+    $refreshIfCheckedBefore = is_int($afterIndex) && isset($argv[$afterIndex + 1])
+        ? max(0, (int) $argv[$afterIndex + 1])
+        : 0;
+    scanImageUpdates($extraStatusFile, $scanLockFile, $refreshIfCheckedBefore);
     exit(0);
 }
 
