@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.7.3] - 2026-12-13
+
+### Changed
+
+- Switch the default first-activation endpoint in Web, the native app and the host PHP backend to the independent `https://license.bearsound.top:16666` service, removing the dependency on Web dev/prod containers; retain `mobile.bearsound.top:16666/license-api` only for legacy-client transition compatibility
+
+### Fixed
+
+- Distinguish connection failures, HTTP 502/503/504, other HTTP errors and invalid responses instead of reporting every activation-service failure as a network problem
+- Preserve HTTP 409 cross-server binding rejection and offline Pro recovery with a matching activated cache
+
 ## [1.7.2] - 2026-12-13
 
 ### Added
@@ -57,6 +68,17 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 - Verified on a real Unraid 7.4.1 host with PHP 8.4: legacy migration, credential/license preservation, forced plugin reinstall, capabilities, network and dashboard metrics, Pro Compose listing across 19 stacks, and CPU temperature all pass; dev/prod run the candidate image successfully
 - Plugin lifecycle tests cover fresh install, dependency installation, mismatched legacy copies, migration, reinstall/restart recovery, and removal. Full Web/host tests, native XCTest, lint, production builds, and local image smoke checks pass
+
+## [TestFlight 2.0.0 (205)] - 2026-12-13
+
+### Fixed
+
+- Use the independent License service for native first activation, with distinct Chinese and English messages for connection failures, service unavailability, other HTTP errors and invalid responses
+- Preserve cross-server binding rejection and offline recovery with a matching activated cache
+
+### Notes
+
+- Coordinated with Web/Docker/host plugin v1.7.3; all 1115 native XCTest cases pass
 
 ## [TestFlight 2.0.0 (203)] - 2026-12-13
 
