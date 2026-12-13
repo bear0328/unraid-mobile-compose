@@ -2,6 +2,16 @@
 
 本文件记录项目的所有重要变更,格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [1.7.6] - 2026-12-14
+
+### 新增
+
+- Web 端新增 iOS 原生 App TestFlight 公测入口：Dashboard 可永久关闭的提示横幅，以及设置页「iOS 原生 App」区块，均链接至 TestFlight 公开测试；明确新功能以原生 App 为主，Web 版继续正常使用
+
+### 说明
+
+- 仅 Web 更新，原生 App 无需更新，不上传新的 TestFlight 构建
+
 ## [1.7.5] - 2026-12-14
 
 ### 修复

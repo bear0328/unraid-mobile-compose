@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.7.6] - 2026-12-14
+
+### Added
+
+- Add an iOS native app TestFlight public beta entry to the Web UI: a permanently dismissible Dashboard banner and a Settings section linking to the public TestFlight invite, clarifying that new features focus on the native app while the Web UI remains fully usable
+
+### Notes
+
+- Web-only update; the native app does not need an update and no new TestFlight build is uploaded
+
 ## [1.7.5] - 2026-12-14
 
 ### Fixed

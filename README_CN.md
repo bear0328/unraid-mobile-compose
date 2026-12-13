@@ -206,6 +206,11 @@ App、Web 界面和原生 iOS 的完整可构建源码闭源，保存在私有�
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
 
+### v1.7.6(2026-12-14)
+
+- Web 端新增 iOS 原生 App TestFlight 公测入口：Dashboard 可永久关闭的提示横幅，以及设置页「iOS 原生 App」区块，均链接至 TestFlight 公开测试
+- 明确新功能以原生 App 为主，Web 版继续正常使用；仅 Web 更新，无需升级原生 App
+
 ### v1.7.5(2026-12-14)
 
 - 修复 Web 已激活用户在断网、激活服务异常或暂时无法读取服务器标识时被错误撤销 Pro；仅中心明确返回 409 跨机绑定不符才锁定

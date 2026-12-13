@@ -38,7 +38,7 @@
 set -euo pipefail
 
 # 【续 49.4】公开版默认从 GitHub raw 拉 api.php(tag 固定版本;仓已迁 unraid-mobile-compose)
-RAW_URL="https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.5/compose-api/api.php"
+RAW_URL="https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.6/compose-api/api.php"
 # Compose Manager Plus 是 Pro 宿主后端唯一的第三方 Unraid 插件依赖;CA 插件本身不是依赖。
 # 固定到已审核的上游提交(Plus 2026.11.13a),避免 main 分支变化绕过发布审核。
 # 清单内的 txz 使用上游 release 固定版本 URL,并由插件机制校验 MD5。
@@ -52,7 +52,7 @@ host_path() { printf '%s%s' "$HOST_ROOT" "$1"; }
 PLUGIN_CLI="$(host_path /usr/local/sbin/plugin)"
 COMPOSE_PLUGIN_FILE="$(host_path /var/log/plugins/compose.manager.plg)"
 # 【续 50 D4-1】下载的 api.php 做 sha256 校验(防下载源被篡改);改动 api.php 后必须同步更新此值
-EXPECTED_API_SHA256="21de71875ef11d2fa0543a5069c0c0ce47af7ce1d60d1e538999af78d62e3bbe"
+EXPECTED_API_SHA256="ea3d5258dc313e6e31ca36300302e371f14d5c336a34a9d0404aee6114243ce5"
 EXPECTED_WORKER_SHA256="b8b003777c8cdf3f8ca91299e9d507a6ab7a1ebc03efa2a3b8d9da61aa724c29"
 
 PLUGIN_DIR="$(host_path /boot/config/plugins/unraid-mobile)"
