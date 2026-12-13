@@ -14,8 +14,8 @@
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;"
         pluginURL="&pluginURL;" icon="mobile-screen" min="7.2.0"
-        project="https://github.com/bear0328/unraid-mobile"
-        readme="https://github.com/bear0328/unraid-mobile#readme">
+        project="https://github.com/bear0328/unraid-mobile-compose"
+        readme="https://github.com/bear0328/unraid-mobile-compose#readme">
 <CHANGES>
 ###&version;
 - Fresh installations automatically prepare the Docker template, default directories and application container.

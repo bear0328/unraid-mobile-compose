@@ -14,13 +14,13 @@ detects the missing schema fields and degrades gracefully).
 
 ## Screenshots
 
-| Dashboard | Containers / VMs | Compose stacks |
-|---|---|---|
-| ![Dashboard](docs/screenshots/01-dashboard.png) | ![Containers/VMs](docs/screenshots/02-containers.png) | ![Compose stacks](docs/screenshots/03-compose.png) |
+| Dashboard | Containers |
+|---|---|
+| ![Dashboard](docs/screenshots/01-dashboard.png) | ![Containers](docs/screenshots/02-containers.png) |
 
-| Share files | Logs | Settings / License |
-|---|---|---|
-| ![Share files](docs/screenshots/04-shares.png) | ![Logs](docs/screenshots/05-logs.png) | ![Settings/License](docs/screenshots/06-settings-license.png) |
+| Compose stacks | Virtual machines |
+|---|---|
+| ![Compose stacks](docs/screenshots/03-compose.png) | ![Virtual machines](docs/screenshots/04-vms.png) |
 
 ## Features (Free / Pro)
 
@@ -29,14 +29,14 @@ detects the missing schema fields and degrades gracefully).
 | Full dashboard monitoring: CPU / memory / network / disks / array / parity-check progress / history charts / favorites, unRAID alert badge | Container & VM start/stop / restart / pause / resume operations, **VM enhanced details**¹ (static libvirt configuration, per-VM live CPU/memory/disk/network metrics, and QEMU/libvirt logs) |
 | Container & VM lists, container details (ports/mounts/network/disk usage), container logs, VM basic details | **Compose stack management** (list/logs/up/down/pull/rebuild/yaml editing)¹, **plugin management** (check/install/update/remove, native app)¹ |
 | Storage capacity &amp; usage bars, Shares file browsing / download / image preview, read-only disk &amp; pool browsing, host system logs (syslog) | **CPU temperature**¹ (reads /sys/class/hwmon directly, never spins up disks), Shares write operations (upload/mkdir/delete/rename/text editing) |
-| Global search, command palette, full configuration backup including media servers and credentials, single server, dark theme, PWA | **One-click container updates** (single/batch, same as webGui), **UPS monitoring** (charge/runtime/load), container batch operations, alert notifications (Webhook), disk cleanup |
+| Global search, command palette, full configuration backup including media servers and credentials, single server, dark theme, PWA, Chinese/English interface with system-following or manual language selection (native) | **One-click container updates** (single/batch, same as webGui), **UPS monitoring** (charge/runtime/load), container batch operations, alert notifications (Webhook), disk cleanup |
 
-¹ Requires the host agent (compose-api) — a small component installed on the unRAID host as described
-in "Pro host agent" below. **Installation modifies the boot script `/boot/config/go`; read the risk
-notice there first.** The free version requires no host installation at all.
+¹ Requires the independent **Unraid Mobile host plugin** installed through Unraid's plugin page as described in
+"Pro host plugin" below. **It does not add or modify a `/boot/config/go` startup hook**; migration removes only
+the legacy unraid-mobile hook. The free version requires no host plugin.
 
-**Host-agent rule:** Compose management / CPU temperature rely on the host-side `api.php`
-(installed under `/boot/config/plugins/unraid-mobile/`); these features are Pro.
+**Host-plugin rule:** Compose management / CPU temperature rely on `api.php` in the plugin runtime directory;
+these features are Pro.
 
 Pro is a **one-time purchase**: pay once, use forever (includes 1 year of updates). Enter the key in
 "Settings → License" to unlock. Legacy keys were retired on 2026-11-18 and must be reissued. New
@@ -60,11 +60,20 @@ opt-in (only container-stop is on by default):
 Disk events follow the existing 30-minute disk-cache cadence — monitoring never spins up
 sleeping disks. Template variables: `{{container}} {{state}} {{server}} {{time}} {{category}}`.
 
-## Quick start (Compose)
+## Quick start (recommended: one-click plugin)
 
-> There is one Compose file, one application image, and one long-running container. The container has
-> no host privileges and never installs Unraid plugins or modifies host files automatically. Bootstrap
-> the Pro host agent separately as described below.
+1. In Unraid **Plugins → Install Plugin**, paste `https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/unraid-mobile.plg`.
+2. A fresh installation prepares Compose Manager Plus, the appdata directories and a Docker template, then creates and starts `unraid-mobile`. An existing container or user template is left untouched and is never adopted or recreated.
+3. Open **Settings → Unraid Mobile** to inspect container status. Docker being unavailable or an image-pull failure does not roll back the plugin; retry later. Ports, paths, mounts and image updates remain in Unraid **Docker**.
+4. Open `http://<unraid-IP>:3999` and enter the API key. Configure the file-manager and syslog passwords only when using those features.
+
+Free users who do not want a host plugin, and advanced users who prefer managing Compose themselves, can continue with the manual option below.
+
+## Advanced manual deployment (Compose)
+
+> There is one Compose file, one application image, and one long-running container. Manual Docker
+> deployment never installs Unraid plugins or modifies host files automatically. Install the Pro host
+> plugin separately as described below.
 
 ```bash
 mkdir -p /mnt/user/appdata/unraid-mobile/compose/secrets
@@ -141,33 +150,44 @@ enabled per mount:
 | File manager | `-v /mnt/user:/mnt/user` + `-v /mnt/cache:/mnt/cache` + WebDAV password file | Password entered in Settings, must match nginx `.davpasswd` |
 | Read-only disk/pool browsing (Storage → Disks) | `-v /mnt:/mnt:ro` | Read-only; recreate the container after adding disks/pools |
 | Host system logs | `-v /var/log:/hostlog:ro` + log password file | Same idea, `.logpasswd` |
-| Compose stacks / CPU temperature (Pro) | `-v /var/run/php-fpm.sock:/hostrun/php-fpm.sock` + host agent | See next section |
+| Compose stacks / CPU temperature (Pro) | `-v /var/run/php-fpm.sock:/hostrun/php-fpm.sock` + host plugin | See next section |
 
 The single source of truth is [`docker-compose.yml`](docker-compose.yml), which enables the full mount set by default.
 The app now supports one server and always runs only the `unraid-mobile` application container. The
 License service is an independent project and is not part of this Compose file.
 
+Additional storage locations are enabled through Docker mounts: use `/mnt/disks:/mnt/disks` for
+Unassigned Devices and `/mnt/remotes:/mnt/remotes` for SMB/NFS remote mounts, both `ro` by default.
+Map custom host directories to `/mnt/custom/<name>`. The app shows only these supported mounts that
+actually exist; Pro write actions appear only after explicitly changing the specific mount to `rw`.
+Do not mount the host `/`, and do not make all of `/mnt` writable by default. Recreate the container
+if newly attached devices or new child mounts do not appear automatically.
+
 ## Pro host plugin: Compose / plugins / CPU temperature
 
-Pro host features use the independent **Unraid Mobile plugin**. Docker remains the Web, WebDAV, logs, backup and `/compose-api/` gateway.
+Pro host features are provided by an independent **Unraid Mobile plugin**. The Docker container remains responsible for the Web UI, WebDAV files, logs, configuration backup and the `/compose-api/` gateway; the plugin handles host-privileged operations. Free features still require no host plugin.
 
-1. Keep the container and its `/var/run/php-fpm.sock:/hostrun/php-fpm.sock` mount.
-2. In Unraid **Plugins → Install Plugin**, enter:
+1. Keep an existing `unraid-mobile` container; a fresh plugin installation creates it automatically. Ensure `/var/run/php-fpm.sock:/hostrun/php-fpm.sock` is mounted.
+2. In Unraid **Plugins → Install Plugin**, paste this URL:
 
    ```text
    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/unraid-mobile.plg
    ```
 
-3. Open **Settings → Unraid Mobile**, validate the API key against local GraphQL, and save. Only its SHA-256 hash is stored.
-4. Check App, host-plugin and Docker/Web versions independently.
+3. Open **Settings → Unraid Mobile**, enter the Unraid API key and local GraphQL URL, then select **Validate and save**. Only a SHA-256 hash is stored, never the plaintext key.
+4. In the native app, open **Settings → Component versions & updates** to check the real App, host plugin and Docker/Web versions independently.
 
-The plugin uses an immutable GitHub Release archive with SHA-256 verification and runs from `/usr/local/emhttp/plugins/unraid-mobile/`. It adds no `/boot/config/go` hook. Compose Manager Plus is installed automatically when missing and remains the Compose project-data dependency.
+The plugin downloads an immutable GitHub Release archive and verifies SHA-256. Runtime files live under `/usr/local/emhttp/plugins/unraid-mobile/`; configuration lives under `/boot/config/plugins/unraid-mobile/`. **It does not add or modify a `/boot/config/go` startup hook.**
 
-For legacy installations, the plugin preserves API keys, licenses, icons, index settings, Compose projects and every user `go` line, then removes only the old unraid-mobile hook and exact legacy PHP paths. Install the plugin first and update Docker immediately afterwards; Pro API calls can be briefly unavailable during this coordinated switch. Do not delete the old configuration directory, manually edit `go`, or uninstall Compose Manager Plus.
+Compose Manager Plus remains the Compose project-data dependency. If absent, it is installed from a pinned commit through Unraid's official `plugin` CLI and appears separately in the plugin list. Community Applications and User Scripts are not prerequisites.
+
+Migration verifies the new runtime before removing only the legacy unraid-mobile hook and PHP copies. Other user lines in `go`, API-key hashes, license receipts, icons, index settings and Compose projects are preserved. Plugin updates use Unraid **Plugins**, not the old scripts. Removing the plugin does not delete Compose projects, containers, images or `/mnt` files.
+
+> **Privilege notice:** `api.php` still runs as root through host php-fpm. Install only official releases and retain the operation audit; plugin packaging does not remove host privileges.
 
 ## Legacy script installation and upgrades (historical reference)
 
-The following applies through v1.5.17. Do not run these commands after plugin migration.
+The following section documents releases up to v1.5.17. New installations must use the plugin above; do not run these commands after plugin migration.
 
 
 Compose, `docker run`, and the Docker UI template only manage the application container; none installs
@@ -251,16 +271,9 @@ the container; the Compose tab and CPU temperature (once Pro is activated) are t
 - An independent host worker survives client disconnects and supports request-ID recovery. Managed files are backed up before installation, with rollback attempted after installation or version-verification failures. Downgrades are rejected.
 - **Initial installation still requires root in the Unraid web terminal or SSH. A v1.5.10 or older agent does not know the synchronization endpoint and must be manually updated to v1.5.11 one final time before later releases can synchronize in place.**
 
-## Build from source
+## Source code and distribution
 
-```bash
-git clone https://github.com/bear0328/unraid-mobile.git
-cd unraid-mobile
-npm ci
-npm run build        # output in dist/
-npm test             # vitest
-docker build -t unraid-mobile .
-```
+The app, Web UI and native iOS source code are closed-source and maintained in a private repository. This public repository contains only the Unraid plugin manifest, host-side PHP backend, deployment scripts, Docker template and Compose example required for installation and operation. The application is distributed through TestFlight and Docker Hub; SHA-256-verified plugin archives are published in GitHub Releases.
 
 ## unRAID GraphQL API limitations
 
@@ -293,33 +306,96 @@ Full history in [CHANGELOG.md](CHANGELOG.md).
 
 ### v1.7.3 (2026-12-13)
 
-- Switch Web, native and host PHP first activation to the independent License service, removing the dependency on Web dev/prod containers; retain the old endpoint only for transition compatibility
-- Distinguish network failures, HTTP 502/503/504, other HTTP errors and invalid responses instead of blaming every service failure on the network; binding security and offline recovery remain unchanged
+- Switch Web, native and host PHP first activation to the independent `license.bearsound.top:16666` service, removing the dependency on Web dev/prod containers; retain the old endpoint only for transition compatibility
+- Distinguish connection failures, HTTP 502/503/504, other HTTP errors and invalid responses instead of blaming every service failure on the network; cross-server rejection and matching-cache offline recovery remain unchanged
+
+### TestFlight 2.0.0 (205) (2026-12-13)
+
+- Use the independent License service for native first activation and add Chinese/English messages for service, HTTP and invalid-response failures
+- Coordinated with Web/Docker/host plugin v1.7.3; all 1115 native XCTest cases pass
 
 ### v1.7.2 (2026-12-13)
 
-- Add an isolated local dev plugin and container pipeline; dev artifacts are built and deployed locally without GitHub or Docker Hub uploads
-- Production releases publish artifacts only and never update a live host; default templates use `latest`, with pinned tags retained for rollback
-- Fix dev failure rollback and file-index cron isolation between the two environments
+- Add a fully isolated local dev plugin and container pipeline with independent configuration, jobs, indexing, templates and host API routing; dev artifacts are never uploaded to GitHub or Docker Hub
+- Production releases no longer update a live host; users update prod through Unraid. Default user and local prod templates use `latest`, with pinned tags retained for rollback
+- Fix rollback on explicit dev deployment failures and prevent either environment's file-index cron management from deleting the other's entries
 
 ### v1.7.1 (2026-12-13)
 
-- Move releases to preflighted DockerMan updates with fixed version tags, automatic rollback, health/bundle checks, and running/restart state preservation
-- Fresh plugin containers start explicitly; safe retries are limited to plugin-owned incomplete containers and never adopt external deployments
-- Real Unraid update/rollback and reboot acceptance, all 1987 Web/host tests, lint and production builds pass
+- Move releases from Compose to preflighted DockerMan template updates with immutable version tags, health/version/bundle checks, automatic rollback, and original running/restart state preservation
+- Start fresh plugin containers explicitly and safely retry only plugin-owned incomplete containers without adopting external deployments
+- Real Unraid update/rollback and reboot acceptance pass, alongside all 1987 Web/host tests, lint and production builds
+
+### TestFlight 2.0.0 (204) (2026-12-13)
+
+- With v1.7.0, add Unassigned Devices, remote mounts, and custom directory entries with read-only or Pro write actions based on actual Docker `ro/rw` permissions
+- Route background uploads, share links, and file writes by storage root; bilingual iPhone/iPad layouts and all 1113 XCTest cases pass
 
 ### v1.7.0 (2026-12-13)
 
-- Fresh plugin installations automatically prepare the Docker template, default directories and container; existing Docker, Compose and user templates remain untouched
-- Support explicitly mounted Unassigned Devices, SMB/NFS remotes and custom directories, read-only by default with Pro writes after an explicit `rw` change
-- Full automated tests, Docker DAV security checks and bilingual two-device layout reviews pass
+- New users can install only the Unraid Mobile plugin to prepare the Docker template, default directories and container automatically; existing Docker, Compose and user templates are never adopted or recreated
+- Support explicitly mounted Unassigned Devices, SMB/NFS remotes and custom directories with read-only or Pro write actions based on actual `ro/rw` permissions
+- All 1978 Web/host tests, 1113 native XCTest cases, plugin lifecycle checks, Docker DAV security tests and bilingual two-device layout reviews pass
 
 ### v1.6.0 (2026-12-13)
 
-- Replace the legacy root/bootstrap host installation with an independent Unraid plugin, SHA-256-verified GitHub Release payload, and no new `/boot/config/go` hook
-- Preserve existing credentials, licenses, icons, index settings, Compose projects, and user startup-script lines during migration; Compose Manager Plus remains an automatically installed data dependency
-- Add real App, host-plugin, and Docker/Web version reporting and component-specific update guidance
-- Real Unraid 7.4.1 migration and Pro API acceptance, full automated tests, and Docker smoke checks pass
+- Replace the legacy root/bootstrap host installation with an independent Unraid plugin, standard settings page, SHA-256-verified Release archive, and no new `/boot/config/go` hook
+- Preserve existing API keys, licenses, icons, index settings, Compose projects, and user startup-script lines during migration; Compose Manager Plus remains an automatically installed data dependency
+- Show real App, host-plugin, and Docker/Web versions independently, with plugin updates handled by Unraid Plugin Manager
+- Real Unraid 7.4.1 migration and Pro read-only API checks pass, alongside full Web/host tests, native XCTest, plugin lifecycle tests, and Docker smoke checks
+
+### TestFlight 2.0.0 (203) (2026-12-13)
+
+- Add a component-versions screen with actual App/build, host-plugin, and Docker/Web versions plus component-specific update instructions
+- Complete Chinese and English plugin-management guidance; same-scenario layouts pass on iPhone 17 Pro Max and iPad mini, and full native XCTest passes
+
+### TestFlight 2.0.0 (202) (2026-12-13)
+
+- Add dedicated top-bar Subtitles and Audio Tracks buttons to the shared native player while keeping bottom controls on one row in portrait and landscape
+- Separate subtitle tracks, external subtitles, timing, and encoding from audio-track selection across file/STRM previews and Emby/Jellyfin playback
+- Chinese and English portrait/landscape checks pass on iPhone 17 Pro Max, with panel checks on iPad mini; all 1106 native XCTest cases and the Debug build pass. Native only; Web/Docker/compose-api remain v1.5.17
+
+### TestFlight 2.0.0 (197) (2026-12-12)
+
+- Keep container page titles and the top-right selector synchronized across Containers, Compose Stacks, and Virtual Machines; fix Continue Watching subtitles clipping at the leading edge
+- Collapse App Lock help by default, move array status to the hero’s top row, and keep the full Array Storage title readable in English
+- Chinese and English layouts pass same-scenario checks; all 1099 native XCTest cases and Release archive/signature validation pass. Native only; Web/Docker/compose-api remain v1.5.17
+
+### TestFlight 2.0.0 (196) (2026-12-11)
+
+- Align the four dashboard summary metric cards with the outer edges of the server hero and resource detail cards by removing their extra horizontal insets
+- Refine the hero status row with array state on the left and a fixed-spacing uptime/connection group on the right. Keep uptime and the update timestamp on single lines while reducing icon emphasis and vertical padding
+- Chinese and English layouts pass same-scenario visual checks; all 1098 native XCTest cases and a Release build pass. Native only; Web/Docker/compose-api remain v1.5.17
+
+### TestFlight 2.0.0 (195) (2026-12-11)
+
+- Fix Emby resume positions remaining at zero even though playback reports returned HTTP 204. API-key sessions have no bound user identity, so the native app now also writes the selected user's `UserData` after Progress and Stopped, ensuring the final position is actually saved instead of merely appearing in the session log
+- Report `TimeUpdate` / `Pause` events, preserve absolute VLC elapsed time and existing retry/flush ordering, keep Live TV out of resume writes, and use the existing 95% completion boundary. Jellyfin request behavior is unchanged
+- All 1098 native XCTest cases and a Release build pass. A real Emby 4.10.2 round trip preserves 1899.583 seconds at 66.79% after Stopped instead of resetting to zero; physical-device cross-client acceptance is still required. Native only; Web/Docker/compose-api remain v1.5.17
+
+### TestFlight 2.0.0 (194) (2026-12-06)
+
+- Fix public HTTPS Live TV playback when VLCKit remains stuck on an unreachable IPv6 address. HTTPS channels now use a loopback stream bridge backed by `URLSession` for system dual-stack fallback; HTTP channels remain direct, no DNS changes are required, and ordinary movies, episodes, STRM, and WebDAV playback are unchanged
+- Preserve one actual playback connection without a `Range: bytes=0-0` preflight, plus stream authentication, MPEG-TS options, redirect credential stripping, bounded streaming backpressure, and upstream teardown on stop or retry
+- All 1096 native XCTest cases and a Release build pass. Public First Financial Channel sustained output, Anhui Satellite TV switching, and clean Emby LiveStream shutdown are verified in the simulator; physical-device Wi-Fi playback and channel switching still require acceptance. Beijing Documentary's separate upstream 503 is outside this fix. Native only; Web/Docker/compose-api remain v1.5.17
+
+### TestFlight 2.0.0 (193) (2026-12-06)
+
+- Fix Live TV playback closing immediately after the generic media preflight. Live channels now skip the ordinary `Range: bytes=0-0` probe and use one VLC connection, while ordinary movie and episode resolution remains unchanged
+- Preserve previous-player retirement, playback authentication, MPEG-TS decoding options, and the no-resume/no-seek behavior. Add regression coverage proving Live TV loading performs no preflight request
+- All 1095 native XCTest cases and a Release build pass. Sustained First Financial Channel video output is verified against real Emby, and the public route delivers continuous MPEG-TS data; physical-device public playback still requires acceptance. Beijing Documentary's separate upstream 503 is not an app routing failure. Native only; Web/Docker/compose-api remain v1.5.17
+
+### TestFlight 2.0.0 (192) (2026-12-06)
+
+- Fix Live TV libraries being browsed as ordinary media folders. The native app now uses the dedicated Live TV channel endpoint, showing only real channels and logos with name sorting, pagination, isolated caches, and playback-source fallback
+- Keep the media home layout unchanged: Live TV remains a library entry, with no channel rail or EPG, and Latest excludes Live TV libraries and stale cached entries. Live playback does not restore or save resume positions, disables seeking and ±15-second jumps, and reports a zero position with `CanSeek=false`
+- All 1094 native XCTest cases and a Release build pass. Real Emby channel lists, Chinese/English iPhone screens, an iPad mini channel screen, and initial Anhui Satellite TV video output are verified; sustained playback, channel switching, and physical-device interaction still require acceptance. Native only; Web/Docker/compose-api remain v1.5.17 with no server redeployment needed
+
+### TestFlight 2.0.0 (191) (2026-12-06)
+
+- Add complete English localization across native management, storage, media, playback, settings, errors, and accessibility. The app follows the system language by default; Settings → General → Language switches between System, Simplified Chinese, and English immediately without restarting or interrupting tasks and playback
+- Localize dates, durations, progress, media-track presentation, dynamic errors, and route diagnostics while preserving server content and protocol values. Task outcomes, error classification, and retries remain based on structured values rather than translated text
+- All 1087 native XCTest cases and a Release build pass. Chinese/English management screens pass on iPhone 17 Pro Max and iPad mini A17 Pro, with additional English player-control and media-details checks. Native only; Web/Docker/compose-api remain v1.5.17 with no server redeployment needed
 
 ### TestFlight 2.0.0 (190) (2026-12-05)
 
@@ -353,6 +429,27 @@ Full history in [CHANGELOG.md](CHANGELOG.md).
 
 - Add the free read-only `dashboardmetrics` host endpoint, aggregating CPU ticks, memory, network counters, RAPL power, and GPU metrics for native per-second CPU and network deltas. Older hosts automatically retain the legacy GraphQL fallback
 - No Web feature changes. Docker and compose-api advance to v1.5.17 and the host package must be synchronized. The endpoint never reads block devices or wakes sleeping disks; container and VM polling remains at 60 seconds
+
+### TestFlight 2.0.0 (185) (2026-12-05)
+
+- Prioritize Continue Watching with richer progress and section retries, compact library shortcuts, align detail-page resume presentation with actual playback, and support cross-season Next Up without changing the season being browsed
+- Reorganize playback technical details into clearer collapsible sections. Playback readiness now tracks actual video/audio output, with stall detection and privacy-safe diagnostics; narrow-screen controls no longer clip when long summaries and next-episode actions are present
+- Improve update-progress rows with wrapping names, source subtitles, and consistent category/action labels. All 1048 native XCTest cases and a Release build pass, with iPhone/iPad presentation checks; real Emby, MKV STRM, and real-device playback acceptance remain required on 185. Native only; Web/Docker and compose-api remain v1.5.16
+
+### TestFlight 2.0.0 (184) (2026-12-05)
+
+- Rename the host version reference to App Verified Version. Matching versions show Compatible, No Sync Needed; newer hosts are identified explicitly, while older hosts retain the existing sync prompt
+- Presentation and shared version comparison only, with no upgrade-behavior changes. All 1038 native XCTest cases pass; real-device interaction acceptance remains required on 184. Native only; Web/Docker and compose-api remain v1.5.16
+
+### TestFlight 2.0.0 (183) (2026-12-05)
+
+- Unify the container and storage segment menus: a fixed page title plus the current segment name with a chevron. The container large title no longer changes with the segment, which stays identifiable after the title collapses
+- Plugin management adopts container-style status-card filtering with updatable plugins grouped first; dashboard disk and parity cards drop their standalone section titles. All 1037 native XCTest cases and a Release build pass, with iPhone/iPad presentation checks. Real-device interaction acceptance remains required on 183. Native only; Web/Docker remain v1.5.15
+
+### TestFlight 2.0.0 (182) (2026-12-05)
+
+- Refine native refresh scheduling: full data loads on dashboard entry, foreground return, and manual refresh; 10-second status and 1-second live polling run only while the dashboard is visible and active. Containers and VMs poll at 60 seconds, while notifications poll only in the foreground
+- Move plugin update prompts exclusively to Settings → Plugin Management, showing the update count and up to two full plugin names without dashboard duplication. All 1036 native XCTest cases and a Release build pass, with iPhone/iPad presentation checks. Real-device interaction acceptance remains required on 182. Native only; Web/Docker remain v1.5.15
 
 ### TestFlight 2.0.0 (181) (2026-12-05)
 

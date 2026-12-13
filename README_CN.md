@@ -13,13 +13,13 @@ unRAID 7.3+ / unraid-api ≥ 4.20,老版本会自动降级,仅缺少这两项,�
 
 ## 界面截图
 
-| 仪表盘 | 容器 / VM | Compose 栈 |
-|---|---|---|
-| ![仪表盘](docs/screenshots/01-dashboard.png) | ![容器/VM](docs/screenshots/02-containers.png) | ![Compose 栈](docs/screenshots/03-compose.png) |
+| 总览 | 容器 |
+|---|---|
+| ![总览](docs/screenshots-cn/01-dashboard.png) | ![容器](docs/screenshots-cn/02-containers.png) |
 
-| 共享文件 | 日志 | 设置 / License |
-|---|---|---|
-| ![共享文件](docs/screenshots/04-shares.png) | ![日志](docs/screenshots/05-logs.png) | ![设置/License](docs/screenshots/06-settings-license.png) |
+| Compose 栈 | 虚拟机 |
+|---|---|
+| ![Compose 栈](docs/screenshots-cn/03-compose.png) | ![虚拟机](docs/screenshots-cn/04-vms.png) |
 
 ## 功能(免费版 / Pro)
 
@@ -28,13 +28,12 @@ unRAID 7.3+ / unraid-api ≥ 4.20,老版本会自动降级,仅缺少这两项,�
 | 仪表盘全部监控:CPU / 内存 / 网络 / 磁盘 / 阵列 / parity 校验进度 / 历史曲线 / 收藏、unRAID 告警徽章 | 容器 / VM 启停 / 重启 / 暂停 / 恢复操作、**VM 增强详情**¹(CPU/内存/磁盘/网络/直通/快照,读 libvirt XML) |
 | 容器 / VM 列表、容器详情(端口/挂载/网络/磁盘占用)、容器日志、VM 基础详情 | **Compose 栈管理**(列表/日志/up/down/pull/rebuild/yaml 编辑)¹、**插件管理**(检查/安装/更新/卸载,原生端)¹ |
 | 存储页容量与用量条、Shares 文件浏览 / 下载 / 图片预览、磁盘/缓存池只读浏览、宿主系统日志(syslog) | **CPU 温度**¹(直读 /sys/class/hwmon,不唤盘)、Shares 写操作(上传/新建/删除/重命名/文本编辑) |
-| 全局搜索、命令面板、完整配置备份（含媒体服务器与凭据）、单服务器、深色主题、PWA | **容器一键更新**(单个/批量,webGui 同款)、**UPS 监控**(电量/续航/负载)、容器批量操作、告警通知(Webhook)、磁盘清理 |
+| 全局搜索、命令面板、完整配置备份（含媒体服务器与凭据）、单服务器、深色主题、PWA、原生中英文界面（跟随系统或手动切换） | **容器一键更新**(单个/批量,webGui 同款)、**UPS 监控**(电量/续航/负载)、容器批量操作、告警通知(Webhook)、磁盘清理 |
 
-¹ 依赖宿主后端(compose-api)——需按下方「Pro 宿主后端」一节在 unRAID 宿主安装小组件,
-**安装会修改开机脚本 `/boot/config/go`,请先知悉其中的风险说明**。免费版无需安装任何东西。
+¹ 依赖独立 **Unraid Mobile 宿主插件**——按下方「Pro 宿主插件」一节通过 Unraid 插件页面安装,
+**不会新增或修改 `/boot/config/go` 启动钩子**；旧脚本安装迁移时只清理本项目旧钩子。免费版无需安装宿主插件。
 
-**宿主后端依赖原则**:Compose 管理 / CPU 温度均依赖宿主 `api.php`
-(安装到 `/boot/config/plugins/unraid-mobile/`),此类功能均为 Pro。
+**宿主插件依赖原则**:Compose 管理 / CPU 温度依赖插件运行目录中的 `api.php`，此类功能均为 Pro。
 
 Pro 为**买断制**:一次付费永久使用(含 1 年更新)。在「设置 → License」输入 key 即解锁。
 2026-11-18 起旧格式 key 全部停用，需重新签发。新 key 在首次激活时需联网自动绑机，仅上传 key 与
@@ -53,10 +52,18 @@ flashGuid 的 SHA-256 哈希，不上传完整 key、原始 GUID 或邮箱。购
 磁盘类事件沿用 30 分钟磁盘缓存节拍,不会因监控额外唤醒休眠盘。消息模板变量:
 `{{container}} {{state}} {{server}} {{time}} {{category}}`。
 
-## 快速开始（Compose）
+## 快速开始（推荐：插件一键部署）
 
-> 只使用一份 Compose、一个应用镜像和一个常驻容器。容器不持有宿主特权，也不会自动安装
-> Unraid 插件或修改宿主文件；Pro 宿主后端需按下文单独引导。
+1. 在 Unraid「插件 → 安装插件」粘贴 `https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/unraid-mobile.plg`。
+2. 全新安装会自动准备 Compose Manager Plus、appdata 目录和 Docker 模板，并创建、启动 `unraid-mobile` 容器。检测到已有容器或用户模板时保持原部署，不接管、不重建。
+3. 在「设置 → Unraid Mobile」查看容器状态；Docker 未就绪或拉取失败不会影响插件安装，可稍后重试。端口、路径、挂载和镜像更新仍在 Unraid「Docker」页面管理。
+4. 打开 `http://<unraid-IP>:3999`，填写 API Key；需要文件管理和系统日志时再设置对应密码。
+
+不想安装宿主插件的免费用户，以及希望自行维护 Compose 的高级用户，可继续使用下面的手动方式。
+
+## 高级手动部署（Compose）
+
+> 只使用一份 Compose、一个应用镜像和一个常驻容器。手动 Docker 部署不会自动安装 Unraid 插件或修改宿主文件；Pro 宿主插件需按下文单独安装。
 
 ```bash
 mkdir -p /mnt/user/appdata/unraid-mobile/compose/secrets
@@ -130,108 +137,50 @@ curl -fsSL -o /boot/config/plugins/dockerMan/templates-user/my-unraid-mobile.xml
 | 文件管理 | `-v /mnt/user:/mnt/user` + `-v /mnt/cache:/mnt/cache` + WebDAV 密码文件 | 密码在设置页输入,与 nginx `.davpasswd` 一致 |
 | 磁盘/缓存池只读浏览(存储 → 硬盘) | `-v /mnt:/mnt:ro` | 只读;新加盘/池需 recreate 容器才可见 |
 | 宿主系统日志 | `-v /var/log:/hostlog:ro` + 日志密码文件 | 同上,`.logpasswd` |
-| Compose 栈管理 / CPU 温度(Pro) | `-v /var/run/php-fpm.sock:/hostrun/php-fpm.sock` + 宿主后端 | 见下节 |
+| Compose 栈管理 / CPU 温度(Pro) | `-v /var/run/php-fpm.sock:/hostrun/php-fpm.sock` + 宿主插件 | 见下节 |
 
 完整 Compose 以 [`docker-compose.yml`](docker-compose.yml) 为唯一来源，默认启用上述挂载；不再在文档复制第二份示例。
 当前版本只支持单服务器，始终只运行 `unraid-mobile` 一个常驻应用容器；License 服务是独立项目，不在此 Compose 内。
 
+额外存储位置通过 Docker 挂载启用：Unassigned Devices 使用 `/mnt/disks:/mnt/disks`，远程 SMB/NFS 使用 `/mnt/remotes:/mnt/remotes`，默认均为 `ro`。自定义宿主目录映射到 `/mnt/custom/<名称>`。App 只显示这些受支持且实际存在的挂载；明确改为 `rw` 后才提供上传、删除、重命名等 Pro 写操作。不要挂载宿主机 `/`，也不要默认把整个 `/mnt` 改成读写。新插入的设备或新增子挂载若未自动出现，请重建容器。
+
 ## Pro 宿主插件：Compose / 插件管理 / CPU 温度
 
-Pro 宿主功能使用独立 **Unraid Mobile 插件**；Docker 继续负责 Web、WebDAV、日志、备份和 `/compose-api/` 网关。
+Pro 宿主功能由独立的 **Unraid Mobile 插件**提供。Docker 容器继续负责 Web 页面、WebDAV 文件、日志、配置备份和 `/compose-api/` 网关；插件负责需要宿主权限的操作。免费功能仍不需要安装宿主插件。
 
-1. 保留容器及 `/var/run/php-fpm.sock:/hostrun/php-fpm.sock` 挂载。
-2. 在 Unraid「插件 → 安装插件」中填写：
+### 安装与配置
+
+1. 已有 `unraid-mobile` 容器可继续使用；全新安装会由插件自动创建。确认容器挂载 `/var/run/php-fpm.sock:/hostrun/php-fpm.sock`。
+2. 在 Unraid「插件 → 安装插件」中粘贴以下地址：
 
    ```text
    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/unraid-mobile.plg
    ```
 
-3. 打开「设置 → Unraid Mobile」，通过本机 GraphQL 验证并保存 API Key；插件只保存 SHA-256 哈希。
-4. 分别核对 App、宿主插件和 Docker/Web 的真实版本。
+3. 打开「设置 → Unraid Mobile」，填写 Unraid API Key 和本机 GraphQL 地址，点击“验证并保存”。插件只保存 API Key 的 SHA-256 哈希，不保存明文。
+4. 回到 App，在「设置 → 组件版本与更新」分别核对 App、宿主插件和 Docker/Web 的真实版本。
 
-插件使用不可变 GitHub Release 包并校验 SHA-256，运行于 `/usr/local/emhttp/plugins/unraid-mobile/`，不会新增 `/boot/config/go` 钩子。Compose Manager Plus 缺失时自动安装，并继续作为 Compose 项目数据依赖。
+插件通过固定 GitHub Release 下载版本包并校验 SHA-256。程序安装到 `/usr/local/emhttp/plugins/unraid-mobile/`，配置保存在 `/boot/config/plugins/unraid-mobile/`。**不会新增或修改 `/boot/config/go` 启动钩子。**
 
-旧安装迁移保留 API Key、License、图标、索引、Compose 项目及用户 `go` 行，只清理旧 unraid-mobile 钩子和精确的旧 PHP 路径。老用户先装插件，随后立即更新 Docker；协调切换期间 Pro API 可能短暂不可用。不要提前删除旧配置目录、手工编辑 `go` 或卸载 Compose Manager Plus。
+Compose Manager Plus 仍是 Compose 项目数据依赖；未安装时通过 Unraid 官方 `plugin` CLI 从固定提交安装。它会在插件列表中单独显示，但不需要另行手工配置。Community Applications 和 User Scripts 不是前置依赖。
 
-## 旧脚本安装与升级（历史参考）
+> **权限说明：**插件化改善安装、升级和卸载流程，但 `api.php` 仍经宿主 php-fpm 以 root 执行 Compose、插件和容器管理操作。请只安装官方地址发布的版本，保留操作审计，不要安装来源不明的插件。
 
-以下说明适用于 v1.5.17 及更早版本。迁移插件后不要再执行这些命令。
+### 旧脚本安装迁移
+
+安装新插件时会先验证新运行文件，再只清理旧版 unraid-mobile 的启动钩子和 PHP 程序副本；用户在 `/boot/config/go` 中的其他行保持不变。现有 API Key 哈希、License 凭证、容器图标、索引设置及 Compose 项目全部保留。Compose Manager Plus 的其他文件不会被修改或卸载。
+
+### 后续升级与卸载
+
+- **宿主插件**：在 Unraid「插件」页面检查和安装更新，不再运行 `bootstrap-host.sh` 或 `install-compose-api.sh`。
+- **Docker/Web**：继续在 App 的「容器 → unraid-mobile → 更新镜像」中更新，或使用 Compose 拉取并重建。
+- **App**：通过 TestFlight / App Store 独立更新。三个组件的版本号互不冒充。
+- **卸载插件**：移除自身程序、缓存发布包、API Key 哈希和插件配置，不删除 Compose 项目、容器、镜像或 `/mnt` 文件。Compose Manager Plus 如不再需要，应单独判断并卸载。
 
 
-Compose、`docker run` 和 Docker UI 模板都只负责应用容器，不会自动安装本节后端。需要这些 Pro 功能时，
-在 Unraid 宿主上显式执行下面的 `bootstrap-host.sh`；它会先校验 GraphQL 与 API key，再调用既有幂等安装器。
+## 源码与分发说明
 
-Compose、插件管理和 CPU 温度(均为 Pro 功能)依赖一个宿主端小组件(`api.php`,经宿主 php-fpm
-以 root 执行 `docker compose` / 官方 `plugin` CLI / 直读 `/sys/class/hwmon`)。
-未安装时对应功能显示安装指引或占位,**其余功能不受影响**。
-
-Web 与原生端支持 Community Applications 搜索、分类、详情、HTTPS `.plg` 插件安装及官方 Docker 模板安装。
-所有插件任务在宿主后台串行执行并保留日志。插件作者提供的脚本会以 root 运行;只安装可信来源,
-卸载及配置清理由插件自身定义。Unraid OS 更新不在此功能范围内。
-
-> ⚠️ **风险说明(安装前必读)**
-> 安装脚本会修改以下持久宿主文件(unraid-mobile 自身改动带【unraid-mobile】标记):
-> - `Compose Manager Plus`:未安装时从作者官方仓库的固定提交安装;插件自身文件和配置由该插件管理
-> - `/boot/config/go`:开机脚本,追加恢复钩子(6 行),用于重启后恢复 Pro 后端组件、清理 Compose 残留锁
-> - `/boot/config/plugins/unraid-mobile/api.php`:Pro 后端(Compose / CPU 温度 / VM 详情)flash 正本
-> - `/boot/config/plugins/unraid-mobile/plugin-worker.php`:插件后台任务 worker flash 正本
-> - `/boot/config/plugins/unraid-mobile/update-status.php`:Compose 更新徽章回写脚本 flash 正本
-> - `/boot/config/plugins/unraid-mobile/apikey`:API key 的 sha256 哈希(明文不落 flash;FAT 权限由挂载选项控制)
-> - `/boot/config/plugins/unraid-mobile/audit.log`:api.php 关键操作审计日志
-> - `/boot/config/go.unraid-mobile-bak`:安装前自动备份的 `go` 文件
->
-> 保障措施:
-> - 修改前自动备份 `/boot/config/go` 为 `/boot/config/go.unraid-mobile-bak`
-> - 仅追加带【unraid-mobile】标记的恢复钩子,不改动你已有的任何行
-> - 脚本执行时会要求输入 `YES` 显式确认
-> - 卸载后端:删除 `/boot/config/plugins/unraid-mobile/` 和 `go` 里标记的恢复钩子;如不再需要本次自动安装的 Compose Manager Plus,需在 Unraid 插件管理中单独卸载
->
-> 如果你不接受对开机脚本的任何修改,不要安装 —— 免费版的全部功能都不需要它。
-
-免费版无需任何第三方 Unraid 插件。Pro 宿主后端只额外依赖 **Compose Manager Plus**
-(内部插件 ID 仍为 `compose.manager`,与旧版共用目录);
-**不需要先安装 Community Applications 或 User Scripts**。下面的命令会在 Unraid 上创建私有临时目录，
-下载宿主 bootstrap 和既有安装器；其余后端文件由安装器自动下载，其中 `api.php` 和 `plugin-worker.php` 会做 SHA-256 校验：
-
-```bash
-# 在 Unraid 机器的 SSH/终端中以 root 执行
-um_install_dir="$(mktemp -d /tmp/unraid-mobile-install.XXXXXX)" \
-  && mkdir -p "$um_install_dir/scripts" "$um_install_dir/compose-api" \
-  && curl -fsSL -o "$um_install_dir/scripts/bootstrap-host.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.4/scripts/bootstrap-host.sh \
-  && curl -fsSL -o "$um_install_dir/compose-api/install-compose-api.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.4/compose-api/install-compose-api.sh \
-  && bash "$um_install_dir/scripts/bootstrap-host.sh"
-```
-
-bootstrap 默认通过 `http://127.0.0.1/graphql` 校验 API key；如本机 GraphQL 使用其他地址，追加
-`--upstream http://127.0.0.1:8001`。校验通过后才会进入安装器：风险确认(输 YES)→ 检测 compose.manager
-(**Plus 或兼容旧版已安装均跳过**；缺失时通过 Unraid 官方 `plugin` 命令从作者仓库安装 Compose Manager Plus)
-→ 将 apiKey 以 `sha256:` 哈希写入 `/boot/config/plugins/unraid-mobile/apikey`(明文不落 flash 盘)
-→ 装 api.php 到 Compose Manager Plus 插件目录 → 备份并加 `/boot/config/go` 恢复钩子。
-可重复执行，不会重复安装已有插件。`--local-only` 用于离线恢复，此时缺少 Compose Manager Plus 会中止并提示手动安装。
-
-Compose 已默认挂载 php-fpm.sock；使用 `docker run` 或自定义模板时需自行添加该挂载并重建容器，
-Compose tab 与 CPU 温度(Pro 激活后)即可用。
-
-### 后续升级
-
-- Docker 容器与宿主后端是两个独立组件。原生 App 可在「容器 → unraid-mobile → 更新镜像」更新容器；设置页显示的 `appVersion` 是当前宿主 `api.php` 版本，不代表镜像已经更新。
-- 已有 `apikey` 时，直接重跑安装器默认保留现有 API Key，不再要求输入；只有显式使用 `--reset-key` 才会轮换，轮换后 Web 与所有 App 必须统一使用同一把新 Key。
-- 自 v1.5.11 起，Pro 用户可在原生 App 或 Web 的「设置 → 关于」直接同步宿主后端。同步仅使用官方部署仓固定版本发布包，全文件 SHA-256 校验通过后才安装，并保留现有 API Key 哈希与 License 凭证。
-- 任务由独立宿主后台 worker 执行，断线后按请求 ID 恢复；安装前备份管理文件，安装或版本复核失败会尝试回滚。此入口不允许降级。
-- **首次安装仍必须在 Unraid 网页终端或 SSH 以 root 执行上述命令。v1.5.10 及更早后端不认识同步接口，需要最后手动升级一次到 v1.5.11，之后版本才能直接页内同步。**
-
-## 从源码构建
-
-```bash
-git clone https://github.com/bear0328/unraid-mobile.git
-cd unraid-mobile
-npm ci
-npm run build        # 产物在 dist/
-npm test             # vitest
-docker build -t unraid-mobile .
-```
+App、Web 界面和原生 iOS 的完整可构建源码闭源，保存在私有仓库。本公开仓库只提供安装和运行所需的 Unraid 插件清单、宿主 PHP 后端、部署脚本、Docker 模板与 Compose 示例。应用本体通过 TestFlight 和 Docker Hub 分发，插件归档经 SHA-256 校验并发布在 GitHub Releases。
 
 ## unRAID GraphQL API 限制说明
 
@@ -264,33 +213,96 @@ docker build -t unraid-mobile .
 
 ### v1.7.3(2026-12-13)
 
-- Web、原生 App 和宿主 PHP 默认激活入口切换到独立 License 服务，不再依赖 Web dev/prod 容器；旧入口仅保留过渡兼容
-- 区分网络失败、502/503/504、其他 HTTP 错误和异常响应，不再把服务故障统一误报为断网；绑定安全与离线恢复策略不变
+- Web、原生 App 和宿主 PHP 默认激活入口切换到独立 `license.bearsound.top:16666`，不再依赖 Web dev/prod 容器；旧入口仅保留过渡兼容
+- 区分网络连接失败、502/503/504、其他 HTTP 错误和异常响应，不再把激活服务故障统一误报为断网；跨机拒绝和匹配缓存离线恢复策略不变
+
+### TestFlight 2.0.0(205)(2026-12-13)
+
+- 原生首次激活改用独立 License 服务，补齐服务不可用、HTTP 错误及异常响应的中英文提示
+- 与 Web/Docker/宿主插件 v1.7.3 配套发布，完整原生 XCTest 1115 项通过
 
 ### v1.7.2(2026-12-13)
 
-- 新增完全隔离的本地 dev 插件和容器部署链；dev 产物只在本机构建和直接部署，不上传 GitHub 或 Docker Hub
-- 正式发布只交付 GitHub、Docker Hub 和 Release 产物，不直接更新真实宿主；默认模板统一使用 `latest`，固定版本 tag 保留用于回滚
-- 修复 dev 失败回滚和双环境文件索引 cron 隔离
+- 新增完全隔离的本地 dev 插件和容器部署链，独立配置、任务、索引、模板及宿主 API 路由；dev 产物不上传 GitHub 或 Docker Hub
+- 正式发布不再直接更新真实宿主，prod 由用户在 Unraid 页面更新；用户默认模板与本机 prod 模板统一使用 `latest`，固定版本 tag 保留用于回滚
+- 修复 dev 主动失败时不触发回滚，以及双环境文件索引 cron 可能互相删除的问题
 
 ### v1.7.1(2026-12-13)
 
-- 发布改为 DockerMan 预检与官方重建，固定版本标签，支持自动回滚、健康/bundle 校验及启停和 restart 状态保留
-- 插件首次创建后显式启动，只允许安全重试项目自有的半成品容器，不接管 external 部署
-- 真实 Unraid 更新/回滚和重启验收、完整 Web/宿主测试 1987 项、lint 和生产构建通过
+- 发布链从 Compose 改为 DockerMan 模板预检与官方重建，使用固定版本标签，支持健康/版本/bundle 校验、失败回滚及原启停和 restart 状态保留
+- 插件首次创建后显式启动，仅允许安全重试项目自有的半成品容器，不接管 external 部署
+- 真实 Unraid 更新/回滚和整机重启验收通过，完整 Web/宿主测试 1987 项、lint 和生产构建通过
+
+### TestFlight 2.0.0(204)(2026-12-13)
+
+- 配合 v1.7.0 新增 Unassigned Devices、远程挂载和自定义目录入口，按 Docker 实际 `ro/rw` 权限显示只读或 Pro 写操作
+- 后台上传、分享链接和文件写操作按存储根分流；中英文 iPhone/iPad 排版及完整 XCTest 1113 通过
 
 ### v1.7.0(2026-12-13)
 
-- 全新插件安装自动准备 Docker 模板、默认目录和容器；已有 Docker、Compose 和用户模板保持不动
-- 支持显式挂载的 Unassigned Devices、远程 SMB/NFS 和自定义目录，默认只读，明确改为 `rw` 后提供 Pro 写操作
-- 完整自动化测试、Docker DAV 安全和中英文双设备排版验收通过
+- 新用户只装 Unraid Mobile 插件即可自动准备 Docker 模板、默认目录和容器；已有 Docker、Compose 和用户模板不接管、不重建
+- 支持显式挂载的 Unassigned Devices、远程 SMB/NFS 和自定义目录，按实际 `ro/rw` 权限提供只读或 Pro 文件写操作
+- 完整 Web/宿主测试 1978、原生 XCTest 1113、插件生命周期、Docker DAV 安全和中英文双设备排版验收通过
 
 ### v1.6.0(2026-12-13)
 
-- 用独立 Unraid 插件替代旧 root/bootstrap 宿主安装，提供 SHA-256 校验的 GitHub Release 包，不再新增 `/boot/config/go` 钩子
-- 迁移保留凭据、License、图标、索引、Compose 项目和用户启动脚本内容；Compose Manager Plus 作为自动安装的数据依赖保留
-- App、宿主插件、Docker/Web 分别显示真实版本，并提供各组件对应的更新说明
-- 真实 Unraid 7.4.1 迁移、Pro API 验收、完整自动化测试和 Docker 冒烟通过
+- 用独立 Unraid 插件替代旧 root/bootstrap 宿主安装，提供标准设置页和 SHA-256 校验发布包，不再新增 `/boot/config/go` 钩子
+- 迁移保留 API Key、License、图标、索引、Compose 项目及用户启动脚本内容；Compose Manager Plus 作为自动安装的数据依赖保留
+- App、宿主插件、Docker/Web 分别显示真实版本，插件更新交给 Unraid 插件管理器
+- 真实 Unraid 7.4.1 迁移与 Pro 只读 API 验收通过，完整 Web/宿主测试、原生 XCTest、插件生命周期和 Docker 冒烟均通过
+
+### TestFlight 2.0.0(203)(2026-12-13)
+
+- 新增组件版本页，显示真实 App/build、宿主插件和 Docker/Web 版本，并提供各组件对应的更新说明
+- 补齐中英文插件管理指引；iPhone 17 Pro Max 和 iPad mini 同场景排版通过，完整原生 XCTest 通过
+
+### TestFlight 2.0.0(202)(2026-12-13)
+
+- 原生播放器顶部新增独立的「字幕」「音轨」按钮，竖屏和横屏的底部播放控制均保持单行
+- 文件/STRM 预览与 Emby/Jellyfin 播放统一拆分字幕轨、外挂字幕、延迟、编码与音轨选择面板
+- 已通过 iPhone 17 Pro Max 中英文横竖屏检查及 iPad mini 面板检查；完整 XCTest 1106/1106、Debug 构建通过。仅原生更新，Web/Docker/compose-api 保持 v1.5.17
+
+### TestFlight 2.0.0(197)(2026-12-12)
+
+- 容器页大标题与右上角分类同步，容器、Compose 栈和虚拟机显示一致；修复「继续观看」卡片副标题左侧裁切
+- App 锁说明默认折叠，阵列状态移至 Hero 首行右侧，英文 Array Storage 标题完整显示
+- 中英文同场景排版检查通过，完整 XCTest 1099/1099、Release Archive 与签名验证通过。仅原生更新，Web/Docker/compose-api 保持 v1.5.17
+
+### TestFlight 2.0.0(196)(2026-12-11)
+
+- 总览四张核心指标卡与顶部 Hero、下方资源详情卡的左右外缘统一，不再额外内缩
+- Hero 状态行改为阵列状态靠左、运行时间与连接状态右侧成组，固定两者间距；运行时间和更新时间保持单行，并精简图标与垂直间距
+- 已完成中英文同场景排版对照，完整 XCTest 1098/1098、Release 构建通过。仅原生更新，Web/Docker/compose-api 保持 v1.5.17
+
+### TestFlight 2.0.0(195)(2026-12-11)
+
+- 修复 Emby 播放报告返回 HTTP 204、但续播位置仍为 0 的问题；API Key 会话没有绑定用户身份，原生 App 现在会在 Progress 和 Stopped 后写入所选用户的 `UserData`，确保最终位置真正落库，而不只是出现在会话日志中
+- 播放进度补充 `TimeUpdate / Pause` 事件，保留 VLC 绝对时间及既有重试、收尾顺序；直播不写续播，沿用 95% 完成阈值，Jellyfin 请求行为不变
+- 完整 XCTest 1098/1098、Release 构建通过；真实 Emby 4.10.2 往返验证在 Stopped 后仍保留 1899.583 秒、66.79% 的续播位置，不再归 0，真机跨端播放仍待验收。仅原生更新，Web/Docker/compose-api 保持 v1.5.17
+
+### TestFlight 2.0.0(194)(2026-12-06)
+
+- 修复公网 HTTPS 直播在 VLCKit 持续连接不可达 IPv6 地址时无法出画的问题；仅 HTTPS 频道改为经本机回环流桥接，由 `URLSession` 提供系统双栈回退，HTTP 频道保持直连，无需修改 DNS，普通电影、剧集、STRM 和 WebDAV 播放路径不变
+- 保持单次实际播放连接，不执行 `Range: bytes=0-0` 预检；保留流鉴权、MPEG-TS 参数、跨源重定向凭据清理、有界流式背压，以及停止或重试时的上游关流
+- 完整 XCTest 1096/1096、Release 构建通过；已在模拟器验证公网“第一财经”持续出画、“安徽卫视”切台及 Emby LiveStream 正常关闭，真机 Wi-Fi 播放和切台仍待验收。“北京纪实”独立的上游 503 不在本次范围内。仅原生更新，Web/Docker/compose-api 保持 v1.5.17
+
+### TestFlight 2.0.0(193)(2026-12-06)
+
+- 修复直播在普通媒体预检结束后立即断流的问题；直播不再执行 `Range: bytes=0-0` 预检，改为由 VLC 建立单次连接，普通电影和剧集的解析逻辑不变
+- 保留旧播放连接关闭等待、播放鉴权、MPEG-TS 解码参数及直播不续播、不跳转行为；新增回归测试，确保直播加载阶段没有预检请求
+- 完整 XCTest 1095/1095、Release 构建通过；真实 Emby“第一财经”已持续出画，公网线路也已持续返回 MPEG-TS 数据，真机公网播放仍待验收。“北京纪实”独立的上游 503 不是 App 选路故障。仅原生更新，Web/Docker/compose-api 保持 v1.5.17
+
+### TestFlight 2.0.0(192)(2026-12-06)
+
+- 修复电视直播库被当作普通媒体目录读取的问题；原生 App 改用直播专用频道接口，只显示真实频道和台标，支持名称排序、分页、独立缓存及缺少播放源时补取详情
+- 媒体首页布局不变：电视直播仍是媒体库入口，不增加频道横排或 EPG，「新增内容」排除直播库及旧缓存残留；直播不恢复或保存续播位置，禁用拖动与 ±15 秒跳转，播放报告位置为零且 `CanSeek=false`
+- 完整 XCTest 1094/1094、Release 构建通过；已核对真实 Emby 频道、iPhone 中英文页面、iPad mini 频道页及“安徽卫视”起播出画。持续播放、切台和真机手动操作仍待验收。仅原生更新，Web/Docker/compose-api 保持 v1.5.17，无需重复部署
+
+### TestFlight 2.0.0(191)(2026-12-06)
+
+- 原生 App 完整支持英文，覆盖管理、存储、媒体、播放器、设置、错误与无障碍；默认跟随系统语言，也可在「设置 → 通用 → 语言」选择跟随系统、简体中文或 English，切换立即生效，不重启、不中断任务或播放
+- 日期、时长、进度、媒体轨道、动态错误与线路诊断均按当前语言展示；服务端内容和协议值保持原文，任务结果、错误分类和重试仍依据结构化值，不读取翻译后的文案
+- 完整 XCTest 1087/1087、Release 构建通过；iPhone 17 Pro Max 与 iPad mini A17 Pro 中英文管理页面，以及英文播放器控制条和媒体详情均已检查。仅原生更新，Web/Docker/compose-api 保持 v1.5.17，无需重复部署
 
 ### TestFlight 2.0.0(190)(2026-12-05)
 
@@ -324,6 +336,27 @@ docker build -t unraid-mobile .
 
 - 新增免费只读 `dashboardmetrics` 宿主端点，聚合 CPU tick、内存、网卡计数、RAPL 功耗和 GPU 指标，供原生总览逐秒差分 CPU 与真实网络速率；旧宿主自动保留原 GraphQL 降级链路
 - Web 功能无变化；Docker 与 compose-api 更新至 v1.5.17，宿主需同步安装包。端点不读取块设备、不主动唤醒休眠盘，容器与 VM 仍保持 60 秒轮询边界
+
+### TestFlight 2.0.0(185)(2026-12-05)
+
+- 媒体首页优先展示「继续观看」并补充进度、剩余时间和分区重试，媒体库入口更紧凑；详情页续播展示与实际起播统一，剧集支持跨季 Next Up 且不影响当前浏览季
+- 播放技术详情按概要、当前轨道、其他轨道、高级统计与元数据分层；播放状态改按真实出画／出声确认，新增停滞检测和脱敏诊断，并修复长摘要与「下一集」同时出现时控制栏左右裁切
+- 批量更新面板优化长名称换行、来源副标题和类别／动作进度行。完整 XCTest 1048/1048、Release 构建及 iPhone/iPad 界面检查通过；185 的真实 Emby、MKV STRM 与真机播放仍待验收。仅原生更新，Web/Docker 与 compose-api 保持 v1.5.16
+
+### TestFlight 2.0.0(184)(2026-12-05)
+
+- 宿主后端版本信息改用「App 验证版本」；同版本显示「版本兼容，无需同步」，宿主更高时明确提示高于 App 验证版本，低于验证版本仍按原逻辑提示同步
+- 仅文案与版本比较复用调整，不改变升级行为。完整 XCTest 1038/1038 通过；184 真机交互仍待验收。仅原生更新，Web/Docker 与 compose-api 保持 v1.5.16
+
+### TestFlight 2.0.0(183)(2026-12-05)
+
+- 容器页与存储页右上角分段菜单统一为「固定页标题 + 当前分段名称与下拉箭头」，容器页大标题不再随分段变化，滚动收起后仍可辨认当前分段
+- 插件管理改为容器页同款状态卡筛选，可更新分组置顶；总览磁盘与 Parity 校验卡片去掉独立分区标题。完整 XCTest 1037/1037、Release 构建及 iPhone/iPad 界面检查通过；183 真机交互仍待验收。仅原生更新，Web/Docker 保持 v1.5.15
+
+### TestFlight 2.0.0(182)(2026-12-05)
+
+- 优化原生刷新策略：进入总览、回前台和手动刷新时拉取完整数据；10 秒状态环与 1 秒实时环仅在总览可见且 App 前台时运行，容器／VM 固定 60 秒轮询，通知仅在前台轮询
+- 插件更新提示统一移至「设置 → 插件管理」，显示可更新数量和最多两个完整插件名称，总览不再重复提示。完整 XCTest 1036/1036、Release 构建及 iPhone/iPad 界面检查通过；182 真机交互仍待验收。仅原生更新，Web/Docker 保持 v1.5.15
 
 ### TestFlight 2.0.0(181)(2026-12-05)
 

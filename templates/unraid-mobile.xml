@@ -7,11 +7,11 @@
   <MyIP/>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/bear0328/unraid-mobile/issues</Support>
-  <Project>https://github.com/bear0328/unraid-mobile</Project>
+  <Support>https://github.com/bear0328/unraid-mobile-compose/issues</Support>
+  <Project>https://github.com/bear0328/unraid-mobile-compose</Project>
   <Overview>移动设备优化的 unRAID 管理面板(仪表盘/容器/VM/Compose/文件/日志)。&#xD;
 免费版开箱即用,Pro(买断 license)解锁容器详情/Compose/CPU 温度等。&#xD;
-文档: https://github.com/bear0328/unraid-mobile &#xD;
+文档: https://github.com/bear0328/unraid-mobile-compose &#xD;
 &#xD;
 文件管理和系统日志使用认证目录中的 bcrypt 凭据。可选挂载两个明文密码 secret,启动时自动生成或更新哈希;未提供 secret 时容器仍可启动。&#xD;
 Compose/CPU 温度(Pro)需安装独立 Unraid Mobile 宿主插件；新插件不会新增或修改 /boot/config/go 启动钩子。</Overview>
@@ -23,7 +23,7 @@ Compose/CPU 温度(Pro)需安装独立 Unraid Mobile 宿主插件；新插件不
   <PostArgs/>
   <CPUset/>
   <DonateText>喜欢这个项目?购买 Pro 是对开发最直接的支持。</DonateText>
-  <DonateLink>https://github.com/bear0328/unraid-mobile</DonateLink>
+  <DonateLink>https://github.com/bear0328/unraid-mobile-compose</DonateLink>
   <Requires/>
   <Config Name="Web 端口" Target="80" Default="3999" Mode="tcp" Description="访问 http://unRAID-IP:3999" Type="Port" Display="always" Required="true" Mask="false">3999</Config>
   <Config Name="unRAID 地址" Target="UNRAID_UPSTREAM" Default="http://192.168.1.100:8001" Mode="" Description="你的 unRAID webGui 地址(不带尾部斜杠)。填错全部 API 502" Type="Variable" Display="always" Required="true" Mask="false">http://192.168.1.100:8001</Config>
