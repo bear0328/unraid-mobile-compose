@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.7.2] - 2026-12-13
+
+### Added
+
+- Add a fully isolated local dev plugin and container pipeline with independent settings, configuration, API key, jobs, file index, DockerMan template, port and host API routing; dev payloads are built and deployed locally without GitHub or Docker Hub uploads
+
+### Changed
+
+- Production releases now publish only GitHub, Docker Hub and GitHub Release artifacts instead of updating a live host; users update the prod plugin and container through Unraid
+- Standardize user-facing and local prod DockerMan templates on `latest` for stable updates while retaining fixed-version image tags for verification, reproduction and rollback
+
+### Fixed
+
+- Roll back the dev template, image and original running state on every failure exit; independent file-index cron registration and removal no longer delete the other environment's entries
+
 ## [1.7.1] - 2026-12-13
 
 ### Fixed

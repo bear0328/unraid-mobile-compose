@@ -113,7 +113,7 @@ Open `http://<unraid-IP>:3999`, go to "Settings" and fill in:
 > The API key lives only in your own browser's localStorage and is **never** written to any file on
 > the server.
 
-Image tags: `latest` (newest stable) / `1.3.8` (pinned version). linux/amd64 only (unRAID platform).
+Image tags: default templates and routine updates use `latest` (newest stable); use a pinned version such as `1.7.2` for verification, reproduction or rollback. linux/amd64 only (unRAID platform).
 
 ### Alternative: unRAID Docker UI template
 
@@ -224,9 +224,9 @@ existing installer. The installer downloads the remaining agent files, verifying
 um_install_dir="$(mktemp -d /tmp/unraid-mobile-install.XXXXXX)" \
   && mkdir -p "$um_install_dir/scripts" "$um_install_dir/compose-api" \
   && curl -fsSL -o "$um_install_dir/scripts/bootstrap-host.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.1/scripts/bootstrap-host.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.2/scripts/bootstrap-host.sh \
   && curl -fsSL -o "$um_install_dir/compose-api/install-compose-api.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.1/compose-api/install-compose-api.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.2/compose-api/install-compose-api.sh \
   && bash "$um_install_dir/scripts/bootstrap-host.sh"
 ```
 
@@ -285,6 +285,12 @@ docker build -t unraid-mobile .
 ## Changelog
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
+
+### v1.7.2 (2026-12-13)
+
+- Add an isolated local dev plugin and container pipeline; dev artifacts are built and deployed locally without GitHub or Docker Hub uploads
+- Production releases publish artifacts only and never update a live host; default templates use `latest`, with pinned tags retained for rollback
+- Fix dev failure rollback and file-index cron isolation between the two environments
 
 ### v1.7.1 (2026-12-13)
 

@@ -10,7 +10,7 @@ FLAG="${PLUGIN_DIR}/index-enabled"
 HOUR_FILE="${PLUGIN_DIR}/index-hour"
 BUILDER="${RUNTIME_DIR}/update-file-index.sh"
 
-("$CRONTAB" -l 2>/dev/null | grep -v 'update-file-index\.sh') | "$CRONTAB" - 2>/dev/null || true
+("$CRONTAB" -l 2>/dev/null | grep -v -e "$BUILDER" -e '# unraid-mobile 文件索引') | "$CRONTAB" - 2>/dev/null || true
 
 if [ -f "$FLAG" ] && [ -f "$BUILDER" ]; then
     hour=$(cat "$HOUR_FILE" 2>/dev/null || echo '')

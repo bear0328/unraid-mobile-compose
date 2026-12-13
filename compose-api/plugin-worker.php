@@ -90,7 +90,7 @@ function operatingSystemPlugin(string $id): bool
 
 function managed(string $id): bool
 {
-    return !in_array(strtolower($id), ['compose.manager.plg', 'unraid-mobile.plg'], true) && !operatingSystemPlugin($id);
+    return !in_array(strtolower($id), ['compose.manager.plg', 'unraid-mobile.plg', 'unraid-mobile-dev.plg'], true) && !operatingSystemPlugin($id);
 }
 
 function installedPluginIds(): array

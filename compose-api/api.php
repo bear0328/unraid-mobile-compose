@@ -94,7 +94,7 @@ declare(strict_types=1);
  */
 
 // 与 package.json 同步；capabilities 报告当前执行的宿主后端版本,不能据此推断容器镜像版本。
-const APP_VERSION = '1.7.1';
+const APP_VERSION = '1.7.2';
 const PROJECTS_DIR = '/boot/config/plugins/compose.manager/projects';
 // 【续 49.2 2026-07-19】key 文件挪到 flash 盘统一路径 — 消灭最后一个 per-user 路径
 // (appdata 目录名因用户/容器名而异,/boot/config 全 unRAID 一致,api.php 由此零参数化)
@@ -5770,12 +5770,13 @@ function refreshIndexCron(): void
         @shell_exec(PATH_ENV . ' sh ' . escapeshellarg(INDEX_CRON_REGISTER) . ' >/dev/null 2>&1');
         return;
     }
+    $ownCron = 'grep -v -e ' . escapeshellarg(INDEX_BUILDER) . ' -e ' . escapeshellarg('# unraid-mobile 文件索引');
     if (is_file(INDEX_ENABLED_FLAG)) {
         $line = '0 ' . indexHour() . ' * * * ' . INDEX_BUILDER . ' # unraid-mobile 文件索引';
-        $cmd = '(crontab -l 2>/dev/null | grep -v "update-file-index\\.sh"; echo '
+        $cmd = '(crontab -l 2>/dev/null | ' . $ownCron . '; echo '
             . escapeshellarg($line) . ') | crontab -';
     } else {
-        $cmd = 'crontab -l 2>/dev/null | grep -v "update-file-index\\.sh" | crontab -';
+        $cmd = 'crontab -l 2>/dev/null | ' . $ownCron . ' | crontab -';
     }
     @shell_exec(PATH_ENV . ' sh -c ' . escapeshellarg($cmd));
 }

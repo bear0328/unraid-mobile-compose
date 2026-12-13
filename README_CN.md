@@ -103,7 +103,7 @@ docker run -d \
 
 > apiKey 只存在你自己浏览器的 localStorage,**不会**写到服务器任何文件。
 
-镜像 tag:`latest`(最新稳定) / `1.3.8`(固定版本)。仅 linux/amd64(unRAID 平台)。
+镜像 tag：默认模板和日常更新使用 `latest`（最新稳定）；需要核对、复现或回滚时选择固定版本，如 `1.7.2`。仅 linux/amd64（unRAID 平台）。
 
 ### 可选：unRAID Docker UI 模板
 
@@ -198,9 +198,9 @@ Web 与原生端支持 Community Applications 搜索、分类、详情、HTTPS `
 um_install_dir="$(mktemp -d /tmp/unraid-mobile-install.XXXXXX)" \
   && mkdir -p "$um_install_dir/scripts" "$um_install_dir/compose-api" \
   && curl -fsSL -o "$um_install_dir/scripts/bootstrap-host.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.1/scripts/bootstrap-host.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.2/scripts/bootstrap-host.sh \
   && curl -fsSL -o "$um_install_dir/compose-api/install-compose-api.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.1/compose-api/install-compose-api.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.2/compose-api/install-compose-api.sh \
   && bash "$um_install_dir/scripts/bootstrap-host.sh"
 ```
 
@@ -256,6 +256,12 @@ docker build -t unraid-mobile .
 ## 更新日志
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
+
+### v1.7.2(2026-12-13)
+
+- 新增完全隔离的本地 dev 插件和容器部署链；dev 产物只在本机构建和直接部署，不上传 GitHub 或 Docker Hub
+- 正式发布只交付 GitHub、Docker Hub 和 Release 产物，不直接更新真实宿主；默认模板统一使用 `latest`，固定版本 tag 保留用于回滚
+- 修复 dev 失败回滚和双环境文件索引 cron 隔离
 
 ### v1.7.1(2026-12-13)
 
