@@ -1,0 +1,53 @@
+<?xml version='1.0' standalone='yes'?>
+<!DOCTYPE PLUGIN [
+<!ENTITY name "unraid-mobile">
+<!ENTITY author "bear0328">
+<!ENTITY version "1.6.0">
+<!ENTITY launch "Settings/UnraidMobile">
+<!ENTITY pluginURL "https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/unraid-mobile.plg">
+<!ENTITY pluginLOC "/boot/config/plugins/&name;">
+<!ENTITY emhttpPATH "/usr/local/emhttp/plugins">
+<!ENTITY emhttpLOC "&emhttpPATH;/&name;">
+<!ENTITY packagefile "&name;-&version;.tar.gz">
+<!ENTITY packageURL "https://github.com/bear0328/unraid-mobile-compose/releases/download/v1.6.0/unraid-mobile-1.6.0.tar.gz">
+<!ENTITY packageSHA256 "1546cd67099edcfdde99123fce0c5d4db64a15c20a5589a0507b69ed2a461c84">
+]>
+<PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;"
+        pluginURL="&pluginURL;" icon="mobile-screen" min="7.2.0"
+        project="https://github.com/bear0328/unraid-mobile"
+        readme="https://github.com/bear0328/unraid-mobile#readme">
+<CHANGES>
+###&version;
+- Install the host API as an independent Unraid plugin.
+- Preserve existing credentials, licenses, icons, index settings and Compose projects.
+- Remove only the legacy unraid-mobile startup hook after the new runtime is verified.
+</CHANGES>
+
+<FILE Name="&pluginLOC;/&packagefile;">
+<URL>&packageURL;</URL>
+<SHA256>&packageSHA256;</SHA256>
+</FILE>
+
+<FILE Run="/bin/bash">
+<INLINE>
+set -e
+stage=$(mktemp -d /tmp/unraid-mobile-plugin.XXXXXX) || exit 1
+cleanup() { rm -rf "$stage"; }
+trap cleanup EXIT INT TERM
+printf '%s  %s\n' '&packageSHA256;' '&pluginLOC;/&packagefile;' | sha256sum -c - || exit 1
+tar --no-same-owner --no-same-permissions -xzf '&pluginLOC;/&packagefile;' -C "$stage" || exit 1
+bash "$stage/install-plugin.sh" "$stage"
+</INLINE>
+</FILE>
+
+<FILE Run="/bin/bash" Method="remove">
+<INLINE>
+if [ -x '&emhttpLOC;/uninstall.sh' ]; then
+  bash '&emhttpLOC;/uninstall.sh'
+else
+  (crontab -l 2>/dev/null | grep -v 'update-file-index\.sh.*unraid-mobile') | crontab - 2>/dev/null || true
+  rm -rf '&emhttpLOC;' '&pluginLOC;'
+fi
+</INLINE>
+</FILE>
+</PLUGIN>

@@ -2,6 +2,197 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.6.0] - 2026-12-13
+
+### Added
+
+- Deliver the Pro host backend as an independent Unraid plugin with a standard `.plg` manifest, an Unraid settings page, GraphQL-validated API-key setup, SHA-256-only key storage, and immutable GitHub Release payloads with checksum verification
+- Add a native component-versions screen showing the real App version/build, host-plugin version, and Docker/Web version; the running image now exposes its own `/version.json`
+
+### Changed
+
+- Run the host API from `/usr/local/emhttp/plugins/unraid-mobile/` instead of injecting PHP into Compose Manager Plus; preserve the external `/compose-api/` route and retain Compose Manager Plus only as the Compose project-data dependency
+- Migrate legacy installations by preserving credentials, license receipts, icons, index settings, Compose projects, and every user-owned `/boot/config/go` line while removing only the old unraid-mobile hook and exact legacy PHP paths
+- Manage host-plugin updates through Unraid Plugin Manager; new installations add no startup-script hook, and Compose Manager Plus is installed automatically when missing
+
+### Notes
+
+- Verified on a real Unraid 7.4.1 host with PHP 8.4: legacy migration, credential/license preservation, forced plugin reinstall, capabilities, network and dashboard metrics, Pro Compose listing across 19 stacks, and CPU temperature all pass; dev/prod run the candidate image successfully
+- Plugin lifecycle tests cover fresh install, dependency installation, mismatched legacy copies, migration, reinstall/restart recovery, and removal. Full Web/host tests, native XCTest, lint, production builds, and local image smoke checks pass
+
+## [TestFlight 2.0.0 (203)] - 2026-12-13
+
+### Added
+
+- Add independent App, Unraid Mobile host-plugin, and Docker/Web version rows with real installed versions and component-specific update guidance
+- Add complete Chinese and English plugin-management guidance and a shorter English navigation title after same-device visual verification
+
+### Notes
+
+- Coordinated with Web/Docker/host plugin v1.6.0. Chinese and English layouts pass on iPhone 17 Pro Max and iPad mini; full native XCTest passes
+
+## [TestFlight 2.0.0 (202)] - 2026-12-13
+
+### Improved
+
+- Add dedicated top-bar Subtitles and Audio Tracks buttons to the shared native player, keeping the bottom controls on one row in portrait and landscape for file/STRM previews and Emby/Jellyfin playback
+- Separate subtitle tracks, external subtitles, timing, and encoding from audio-track selection; selecting a track dismisses its panel, and playback controls remain visible while either panel is open
+
+### Notes
+
+- Chinese and English portrait/landscape layouts are verified on iPhone 17 Pro Max, with subtitle/audio panels also checked on iPad mini; full native XCTest 1106/1106 and the Debug build pass
+- Native app only; Web, Docker, and compose-api remain at v1.5.17, with no server deployment or install-script rerun needed
+
+## [TestFlight 2.0.0 (201)] - 2026-12-12
+
+### Improved
+
+- Remove the redundant Core Metrics heading from Dashboard so the four summary cards move up and use the available space more efficiently
+
+### Notes
+
+- Chinese and English Dashboard layouts are verified on the same iPhone 17 Pro Max in light appearance; full native XCTest 1105/1105 and the Debug build pass
+- Native app only; Web, Docker, and compose-api remain at v1.5.17, with no server deployment or install-script rerun needed
+
+## [TestFlight 2.0.0 (200)] - 2026-12-12
+
+### Added
+
+- Restore Live TV channel categories using Emby Tags first, with an exact read-only M3U `group-title` fallback when Tags are unavailable; add horizontal category filters, per-server/user selection memory, automatic selected-category scrolling, and complete Live TV pagination without changing ordinary library paging
+- Preserve category text in offline cache while keeping M3U and playback URLs out of cached channel data; M3U requests never receive the Emby API key, and fallback failures do not block channel browsing or playback
+
+### Fixed
+
+- Constrain landscape channel logos to their grid cards so adjacent content no longer overlaps
+
+### Notes
+
+- Verified all 102 real Emby channels across four recovered categories, including actual playback of one channel from each category; Chinese and English list/grid layouts pass on iPhone 17 Pro Max and iPad mini. Full native XCTest 1105/1105 and the Debug build pass
+- Native app only; Web, Docker, and compose-api remain at v1.5.17, with no server deployment or install-script rerun needed
+
+## [TestFlight 2.0.0 (199)] - 2026-12-12
+
+### Improved
+
+- Align dashboard hero uptime with the server title, consolidate array and connection status into a readable status-dot badge with white text, remove the duplicate online label, and show update times using only hours and minutes
+- Add inline previews to Docker and Virtual Machine summary cards: expand up to three items with their states and open the full management list through View All, reusing existing data without additional requests or polling
+
+### Notes
+
+- Add English and Chinese localization for the new controls plus a minute-format regression test. Full native XCTest 1102/1102 and the Debug build pass; Chinese and English layouts are verified on the same iPhone 17 Pro Max in light appearance with no overlap, clipping, or unexpected wrapping
+- Native app only; Web, Docker, and compose-api remain at v1.5.17, with no server deployment or install-script rerun needed
+
+## [TestFlight 2.0.0 (198)] - 2026-12-12
+
+### Fixed
+
+- Actually fix Continue Watching and Latest poster cards clipping their first character at the leading edge: the fixed card width now uses leading alignment so long titles, episode subtitles, and progress labels keep their first character intact (197 constrained text width but missed the center-alignment root cause)
+- Fix the media home occasionally getting stuck with a persistent spinner and an empty Continue Watching row when a request hangs or a load is cancelled; loading now resets on cancellation/errors and gains a 30-second watchdog
+
+### Notes
+
+- Re-verified Chinese and English layouts against real Emby data in the simulator; full native XCTest green (including 2 loading regressions), Release archive/signature validation pass
+- Native app only; Web, Docker, and compose-api remain at v1.5.17, with no server deployment or install-script rerun needed
+
+## [TestFlight 2.0.0 (197)] - 2026-12-12
+
+### Fixed
+
+- Keep the container page large title synchronized with the top-right selector and visible content across Containers, Compose Stacks, and Virtual Machines
+- Constrain Continue Watching poster text to the card width so long titles, episode subtitles, and progress labels no longer clip at the leading edge
+
+### Improved
+
+- Collapse the App Lock explanation behind an accessible About App Lock disclosure while preserving the full help text on demand
+- Move array status to the top-right of the server hero name row and allow the Array Storage summary title to scale down slightly so the full English title remains visible
+
+### Notes
+
+- Chinese and English same-scenario layout checks pass for the changed screens. Full native XCTest 1099/1099 and Release archive/signature validation pass
+- Native app only; Web, Docker, and compose-api remain at v1.5.17, with no server deployment or install-script rerun needed
+
+## [TestFlight 2.0.0 (196)] - 2026-12-11
+
+### Improved
+
+- Remove duplicate horizontal insets from the four dashboard summary metric cards so their outer edges align with the server hero and resource detail cards
+- Refine the server hero status row: keep array state on the left, group uptime and connection state on the right with fixed spacing, keep uptime and update time on single lines, use monospaced digits for the timestamp, and reduce the connection icon and vertical padding
+
+### Notes
+
+- Chinese and English layouts are compared in the same scenario on iPhone 17 Pro Max with no overlap, clipping, or unexpected wrapping. Full native XCTest 1098/1098 and a Release build pass
+- Native app only; Web, Docker, and compose-api remain at v1.5.17, with no server deployment or install-script rerun needed
+
+## [TestFlight 2.0.0 (195)] - 2026-12-11
+
+### Fixed
+
+- Persist Emby resume positions in the selected user's `UserData` after Progress and Stopped instead of relying only on API-key session reports, which return HTTP 204 without binding the session to a user or saving that user's resume position
+- Send `TimeUpdate` / `Pause` progress events and write the final user position after session shutdown so server-side thresholds cannot clear it afterward. Preserve absolute VLC elapsed time, retry/flush ordering, and the existing 95% completion boundary; Live TV does not write resume data and Jellyfin behavior is unchanged
+
+### Notes
+
+- Add regression coverage for per-user writes, completion state, Live TV exclusion, and progress event names. Full native XCTest 1098/1098 and a Release build pass
+- Verify the new sequence against real Emby 4.10.2: Started, Progress, UserData, Stopped, and final UserData all succeed, preserving 1899.583 seconds at 66.79% after Stopped. Physical-device cross-client acceptance remains pending
+- Native app only; Web, Docker, and compose-api remain at v1.5.17, with no server deployment or install-script rerun needed
+
+## [TestFlight 2.0.0 (194)] - 2026-12-06
+
+### Fixed
+
+- Route only HTTPS Live TV channels through a loopback stream bridge backed by `URLSession`, allowing the system to fall back from unreachable IPv6 to IPv4 instead of leaving VLCKit stuck connecting to an invalid AAAA address. HTTP Live TV remains direct, no DNS change is required, and ordinary movie, episode, STRM, and WebDAV playback remain unchanged
+- Preserve the single actual playback connection without a `Range: bytes=0-0` preflight, stream authentication, MPEG-TS options, cross-origin redirect credential stripping, bounded streaming backpressure, and listener/upstream teardown on stop, retry, or player deallocation
+
+### Notes
+
+- Add HTTPS bridge regression coverage alongside the existing HTTP direct-play test. Full native XCTest 1096/1096 and a Release build pass
+- Verify sustained public First Financial Channel output, Anhui Satellite TV channel switching, actual IPv4 upstream connections, and Emby LiveStream consumer counts returning to zero in the simulator. Physical-device Wi-Fi long playback, channel switching, and exit/reentry remain pending; Beijing Documentary's independent upstream 503 is outside this fix
+- Native app only; Web, Docker, and compose-api remain at v1.5.17, with no server deployment or install-script rerun needed
+
+## [TestFlight 2.0.0 (193)] - 2026-12-06
+
+### Fixed
+
+- Keep Live TV playback on one VLC connection instead of reusing the ordinary media preflight. The previous `Range: bytes=0-0` request disconnected after the first byte, causing Emby to close the newly opened LiveStream before VLC could connect
+- Preserve previous-player retirement, stream authentication, MPEG-TS options, and Live TV's no-resume/no-seek behavior. Ordinary movie, episode, remote STRM, and WebDAV resolution remain unchanged
+
+### Notes
+
+- Add a regression test proving Live TV loading performs zero preflight requests and retains playback authorization and decoding options. Full native XCTest 1095/1095 and a Release build pass
+- Verify sustained First Financial Channel output against real Emby and continuous MPEG-TS delivery through the public route. Physical-device public playback remains pending; Beijing Documentary's independent upstream 503 is outside the app routing fix
+- Native app only; Web, Docker, and compose-api remain at v1.5.17, with no server deployment or install-script rerun needed
+
+## [TestFlight 2.0.0 (192)] - 2026-12-06
+
+### Fixed
+
+- Browse Live TV libraries through the dedicated `/LiveTv/Channels` endpoint instead of ordinary folder items. Accept only real `TvChannel` results, preserve server pagination offsets after defensive filtering, support name sorting and logos, and isolate Live TV caches from legacy directory entries
+- Exclude Live TV libraries and channels from the home Latest section and rebuild stale snapshots under a new cache key. Preserve the existing Continue Watching / Libraries / Latest layout without adding a channel rail or EPG
+- Fetch channel details when the list omits playback sources, with cancellation and duplicate-tap protection. Live playback no longer restores or saves resume positions, disables seeking and ±15-second jumps, and reports zero position with `CanSeek=false`
+
+### Notes
+
+- Add Chinese and English loading, empty-state, and channel-subtitle strings. Full native XCTest 1094/1094 and a Release build pass
+- Real Emby returns 102 channels; Chinese/English iPhone channel lists, the iPad mini channel list, and initial Anhui Satellite TV video output are verified. Sustained playback, channel switching, and physical-device interaction remain pending
+- Native app only; Web, Docker, and compose-api remain at v1.5.17, with no server deployment or install-script rerun needed
+
+## [TestFlight 2.0.0 (191)] - 2026-12-06
+
+### Added
+
+- Add complete English localization across native dashboard, containers, Compose, VMs, storage, files, plugins, notifications, media browsing, playback, settings, errors, accessibility labels, and permission descriptions
+- Follow the system language by default: Chinese systems use Simplified Chinese and other languages use English. Settings → General → Language also provides System, Simplified Chinese, and English options; changes apply immediately without restarting the app, rebuilding the server store, replaying tasks, or resetting playback
+
+### Improved
+
+- Localize dates, durations, progress, media-track presentation, dynamic errors, and route diagnostics while preserving server content, protocol values, and original technical fields
+- Keep task outcomes, error classification, and automatic retries tied to structured values rather than translated display text. Preserve existing Chinese behavior and business logic
+
+### Notes
+
+- Full native XCTest 1087/1087 and a Release build pass. Chinese/English management screens are checked on iPhone 17 Pro Max and iPad mini A17 Pro, with additional English player-control and media-details checks
+- Native app only; Web, Docker, and compose-api remain at v1.5.17, with no server deployment or install-script rerun needed
+
 ## [TestFlight 2.0.0 (190)] - 2026-12-05
 
 ### Fixed

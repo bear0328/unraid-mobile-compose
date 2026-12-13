@@ -89,7 +89,7 @@ Open `http://<unraid-IP>:3999`, enter your unRAID API key and the same WebDAV/sy
 Settings. The API key stays in the current browser or native device and is not distributed as a Compose
 secret. Secret files remain user-owned with mode 600. At startup, the main container creates or verifies
 bcrypt credential files without overwriting an existing `settings.json`. The free version is ready at
-this point; run `bootstrap-host.sh` below only if you need Pro host features such as Compose management.
+this point; install the plugin below only if you need Pro host features such as Compose management.
 
 ## Basic features only: docker run
 
@@ -147,7 +147,28 @@ The single source of truth is [`docker-compose.yml`](docker-compose.yml), which 
 The app now supports one server and always runs only the `unraid-mobile` application container. The
 License service is an independent project and is not part of this Compose file.
 
-## Pro host agent (compose-api): Compose / plugins / CPU temperature
+## Pro host plugin: Compose / plugins / CPU temperature
+
+Pro host features use the independent **Unraid Mobile plugin**. Docker remains the Web, WebDAV, logs, backup and `/compose-api/` gateway.
+
+1. Keep the container and its `/var/run/php-fpm.sock:/hostrun/php-fpm.sock` mount.
+2. In Unraid **Plugins → Install Plugin**, enter:
+
+   ```text
+   https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/unraid-mobile.plg
+   ```
+
+3. Open **Settings → Unraid Mobile**, validate the API key against local GraphQL, and save. Only its SHA-256 hash is stored.
+4. Check App, host-plugin and Docker/Web versions independently.
+
+The plugin uses an immutable GitHub Release archive with SHA-256 verification and runs from `/usr/local/emhttp/plugins/unraid-mobile/`. It adds no `/boot/config/go` hook. Compose Manager Plus is installed automatically when missing and remains the Compose project-data dependency.
+
+For legacy installations, the plugin preserves API keys, licenses, icons, index settings, Compose projects and every user `go` line, then removes only the old unraid-mobile hook and exact legacy PHP paths. Install the plugin first and update Docker immediately afterwards; Pro API calls can be briefly unavailable during this coordinated switch. Do not delete the old configuration directory, manually edit `go`, or uninstall Compose Manager Plus.
+
+## Legacy script installation and upgrades (historical reference)
+
+The following applies through v1.5.17. Do not run these commands after plugin migration.
+
 
 Compose, `docker run`, and the Docker UI template only manage the application container; none installs
 this host agent automatically. To use these Pro features, explicitly run `bootstrap-host.sh` on the
@@ -203,9 +224,9 @@ existing installer. The installer downloads the remaining agent files, verifying
 um_install_dir="$(mktemp -d /tmp/unraid-mobile-install.XXXXXX)" \
   && mkdir -p "$um_install_dir/scripts" "$um_install_dir/compose-api" \
   && curl -fsSL -o "$um_install_dir/scripts/bootstrap-host.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.5.17/scripts/bootstrap-host.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.6.0/scripts/bootstrap-host.sh \
   && curl -fsSL -o "$um_install_dir/compose-api/install-compose-api.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.5.17/compose-api/install-compose-api.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.6.0/compose-api/install-compose-api.sh \
   && bash "$um_install_dir/scripts/bootstrap-host.sh"
 ```
 
@@ -264,6 +285,13 @@ docker build -t unraid-mobile .
 ## Changelog
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
+
+### v1.6.0 (2026-12-13)
+
+- Replace the legacy root/bootstrap host installation with an independent Unraid plugin, SHA-256-verified GitHub Release payload, and no new `/boot/config/go` hook
+- Preserve existing credentials, licenses, icons, index settings, Compose projects, and user startup-script lines during migration; Compose Manager Plus remains an automatically installed data dependency
+- Add real App, host-plugin, and Docker/Web version reporting and component-specific update guidance
+- Real Unraid 7.4.1 migration and Pro API acceptance, full automated tests, and Docker smoke checks pass
 
 ### TestFlight 2.0.0 (190) (2026-12-05)
 

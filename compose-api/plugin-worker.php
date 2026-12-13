@@ -7,7 +7,7 @@ const INSTALLED_DIR = '/var/log/plugins';
 const DOWNLOAD_DIR = '/tmp/plugins';
 const PLUGIN_CLI = '/usr/local/sbin/plugin';
 const CANONICAL_DIR = '/boot/config/plugins/unraid-mobile';
-const EXEC_DIR = '/usr/local/emhttp/plugins/compose.manager';
+const EXEC_DIR = '/usr/local/emhttp/plugins/unraid-mobile';
 const AUDIT_LOG = CANONICAL_DIR . '/audit.log';
 const PATH_ENV = 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
 const LOG_LIMIT = 262144;
@@ -90,7 +90,7 @@ function operatingSystemPlugin(string $id): bool
 
 function managed(string $id): bool
 {
-    return strtolower($id) !== 'compose.manager.plg' && !operatingSystemPlugin($id);
+    return !in_array(strtolower($id), ['compose.manager.plg', 'unraid-mobile.plg'], true) && !operatingSystemPlugin($id);
 }
 
 function installedPluginIds(): array
@@ -359,17 +359,6 @@ function removePlugin(string $id, array &$cache): string
     return '移除完成';
 }
 
-function restoreComposeManager(): void
-{
-    foreach (['api.php', 'update-status.php', 'plugin-worker.php'] as $file) {
-        $source = CANONICAL_DIR . '/' . $file;
-        if (!is_file($source) || !@copy($source, EXEC_DIR . '/' . $file)) {
-            throw new RuntimeException('compose.manager 自更新恢复失败: ' . $file);
-        }
-    }
-    @chmod(EXEC_DIR . '/plugin-worker.php', 0755);
-}
-
 function writeAudit(string $operation, string $target, string $result, string $ip): void
 {
     $size = @filesize(AUDIT_LOG);
@@ -477,19 +466,6 @@ try {
     appendLog($jobId, '任务失败: ' . $error);
     $state = 'failed';
 } finally {
-    if (
-        in_array($operation, ['pluginupdate', 'pluginupdateall'], true)
-        && in_array('compose.manager.plg', $names, true)
-    ) {
-        try {
-            restoreComposeManager();
-            appendLog($jobId, 'compose.manager 后端文件已从正本恢复');
-        } catch (Throwable $e) {
-            $error = $e->getMessage();
-            $state = 'failed';
-            appendLog($jobId, $error);
-        }
-    }
     $job['state'] = $state;
     $job['current'] = $current;
     $job['results'] = $results;

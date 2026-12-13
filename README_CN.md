@@ -80,7 +80,7 @@ docker compose logs unraid-mobile
 打开 `http://<unraid-IP>:3999`，在设置页填写 unRAID API key 和相同的 WebDAV/日志密码。
 API key 只保存在当前浏览器或原生设备中，不作为 Compose secret 下发；secret 文件由用户持有且权限为 600。
 主容器仅在启动时生成或校验 bcrypt 认证文件，已有 `settings.json` 不会被覆盖。免费版到此即可使用；
-需要 Compose 管理等 Pro 宿主功能时，再执行下方 `bootstrap-host.sh`。
+需要 Compose 管理等 Pro 宿主功能时，再安装下方 Unraid Mobile 插件。
 
 ## 仅基础功能：docker run
 
@@ -135,7 +135,28 @@ curl -fsSL -o /boot/config/plugins/dockerMan/templates-user/my-unraid-mobile.xml
 完整 Compose 以 [`docker-compose.yml`](docker-compose.yml) 为唯一来源，默认启用上述挂载；不再在文档复制第二份示例。
 当前版本只支持单服务器，始终只运行 `unraid-mobile` 一个常驻应用容器；License 服务是独立项目，不在此 Compose 内。
 
-## Pro 宿主后端(compose-api):Compose / 插件管理 / CPU 温度
+## Pro 宿主插件：Compose / 插件管理 / CPU 温度
+
+Pro 宿主功能使用独立 **Unraid Mobile 插件**；Docker 继续负责 Web、WebDAV、日志、备份和 `/compose-api/` 网关。
+
+1. 保留容器及 `/var/run/php-fpm.sock:/hostrun/php-fpm.sock` 挂载。
+2. 在 Unraid「插件 → 安装插件」中填写：
+
+   ```text
+   https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/unraid-mobile.plg
+   ```
+
+3. 打开「设置 → Unraid Mobile」，通过本机 GraphQL 验证并保存 API Key；插件只保存 SHA-256 哈希。
+4. 分别核对 App、宿主插件和 Docker/Web 的真实版本。
+
+插件使用不可变 GitHub Release 包并校验 SHA-256，运行于 `/usr/local/emhttp/plugins/unraid-mobile/`，不会新增 `/boot/config/go` 钩子。Compose Manager Plus 缺失时自动安装，并继续作为 Compose 项目数据依赖。
+
+旧安装迁移保留 API Key、License、图标、索引、Compose 项目及用户 `go` 行，只清理旧 unraid-mobile 钩子和精确的旧 PHP 路径。老用户先装插件，随后立即更新 Docker；协调切换期间 Pro API 可能短暂不可用。不要提前删除旧配置目录、手工编辑 `go` 或卸载 Compose Manager Plus。
+
+## 旧脚本安装与升级（历史参考）
+
+以下说明适用于 v1.5.17 及更早版本。迁移插件后不要再执行这些命令。
+
 
 Compose、`docker run` 和 Docker UI 模板都只负责应用容器，不会自动安装本节后端。需要这些 Pro 功能时，
 在 Unraid 宿主上显式执行下面的 `bootstrap-host.sh`；它会先校验 GraphQL 与 API key，再调用既有幂等安装器。
@@ -177,9 +198,9 @@ Web 与原生端支持 Community Applications 搜索、分类、详情、HTTPS `
 um_install_dir="$(mktemp -d /tmp/unraid-mobile-install.XXXXXX)" \
   && mkdir -p "$um_install_dir/scripts" "$um_install_dir/compose-api" \
   && curl -fsSL -o "$um_install_dir/scripts/bootstrap-host.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.5.17/scripts/bootstrap-host.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.6.0/scripts/bootstrap-host.sh \
   && curl -fsSL -o "$um_install_dir/compose-api/install-compose-api.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.5.17/compose-api/install-compose-api.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.6.0/compose-api/install-compose-api.sh \
   && bash "$um_install_dir/scripts/bootstrap-host.sh"
 ```
 
@@ -235,6 +256,13 @@ docker build -t unraid-mobile .
 ## 更新日志
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
+
+### v1.6.0(2026-12-13)
+
+- 用独立 Unraid 插件替代旧 root/bootstrap 宿主安装，提供 SHA-256 校验的 GitHub Release 包，不再新增 `/boot/config/go` 钩子
+- 迁移保留凭据、License、图标、索引、Compose 项目和用户启动脚本内容；Compose Manager Plus 作为自动安装的数据依赖保留
+- App、宿主插件、Docker/Web 分别显示真实版本，并提供各组件对应的更新说明
+- 真实 Unraid 7.4.1 迁移、Pro API 验收、完整自动化测试和 Docker 冒烟通过
 
 ### TestFlight 2.0.0(190)(2026-12-05)
 

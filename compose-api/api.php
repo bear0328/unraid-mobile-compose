@@ -5,11 +5,9 @@ declare(strict_types=1);
 /**
  * unraid-mobile Compose API(续 47 2026-07-19)
  *
- * 正本位置: /boot/config/plugins/unraid-mobile/api.php (flash 盘,持久,全 unRAID 路径统一)
- * 执行位置: /usr/local/emhttp/plugins/compose.manager/api.php
- *           — 宿主 php.ini 设 doc_root=/usr/local/emhttp,php-fpm 只执行 doc_root 内的脚本;
- *           该目录是 tmpfs,重启丢失,由 /boot/config/go 钩子从正本 cp 恢复
- *           (install-compose-api.sh 幂等安装以上全部)
+ * 运行位置: /usr/local/emhttp/plugins/unraid-mobile/api.php
+ *           — 由 Unraid 官方插件机制在每次启动时从已校验发布包恢复；
+ *           php-fpm doc_root=/usr/local/emhttp，无需 /boot/config/go 钩子。
  * 服务通道: unraid-mobile 容器 nginx /compose-api/ (fastcgi) → 宿主 php-fpm unix socket
  *           (/var/run/php-fpm.sock,root 运行) → 本文件。
  *           绕开 unRAID webGui 的会话认证(auth-request.php 不白名单任何插件端点)。
@@ -96,7 +94,7 @@ declare(strict_types=1);
  */
 
 // 与 package.json 同步；capabilities 报告当前执行的宿主后端版本,不能据此推断容器镜像版本。
-const APP_VERSION = '1.5.17';
+const APP_VERSION = '1.6.0';
 const PROJECTS_DIR = '/boot/config/plugins/compose.manager/projects';
 // 【续 49.2 2026-07-19】key 文件挪到 flash 盘统一路径 — 消灭最后一个 per-user 路径
 // (appdata 目录名因用户/容器名而异,/boot/config 全 unRAID 一致,api.php 由此零参数化)
@@ -127,7 +125,7 @@ const SEARCH_ALL_TIMEOUT_SEC = 120;
 // 扫 /mnt/user 落到 prod appdata 目录(物理在 cache 池)的 TSV;scope=index 搜索只
 // grep 该文件(SSD 常转),阵列休眠盘零接触。索引构建本身唤盘,故只允许计划任务/显式触发
 const INDEX_FILE = '/mnt/cache/appdata/unraid-mobile/file-index.tsv';
-const INDEX_BUILDER = '/boot/config/plugins/unraid-mobile/update-file-index.sh';
+const INDEX_BUILDER = '/usr/local/emhttp/plugins/unraid-mobile/update-file-index.sh';
 // 【续 130】flag 语义收窄:只管「每日自动构建」(cron 注册/go 钩子以此为条件,
 // 设置页 PUT indexcfg 控制),不再是功能开关 —— scope=index 搜索只读 cache 池索引文件,
 // 零唤盘,无需开关;索引不存在自然 503。手动 reindex 任何时候可用(本就不查 flag)。
@@ -136,7 +134,7 @@ const INDEX_ENABLED_FLAG = '/boot/config/plugins/unraid-mobile/index-enabled';
 // 【续 125】定时索引整点(0-23,缺省 3),设置页可配
 const INDEX_HOUR_FILE = '/boot/config/plugins/unraid-mobile/index-hour';
 // cron 注册/摘除脚本(读 flag + hour;install 脚本安装,go 钩子重启也调它)
-const INDEX_CRON_REGISTER = '/boot/config/plugins/unraid-mobile/register-index-cron.sh';
+const INDEX_CRON_REGISTER = '/usr/local/emhttp/plugins/unraid-mobile/register-index-cron.sh';
 // 【续 147】docker 容器更新(异步带 pull 进度日志):工作目录在 tmpfs,重启自清零 flash 磨损
 const DOCKER_UPDATE_DIR = '/tmp/unraid-mobile-dockerupdate';
 const DOCKER_UPDATE_SCRIPT = '/usr/local/emhttp/plugins/dynamix.docker.manager/scripts/update_container';
@@ -148,7 +146,7 @@ const HOST_UPDATE_DIR = '/tmp/unraid-mobile-hostupdate';
 const HOST_UPDATE_REPO = 'https://raw.githubusercontent.com/bear0328/unraid-mobile-compose';
 const TEMPLATE_USER_DIR = '/boot/config/plugins/dockerMan/templates-user';
 const PLUGIN_WORK_DIR = '/tmp/unraid-mobile-plugins';
-const PLUGIN_WORKER = '/usr/local/emhttp/plugins/compose.manager/plugin-worker.php';
+const PLUGIN_WORKER = '/usr/local/emhttp/plugins/unraid-mobile/plugin-worker.php';
 const PLUGIN_INSTALLED_DIR = '/var/log/plugins';
 // ---------- CA 应用商店(Community Applications feed)只读代理 ----------
 // 只读语义:拉官方 feed → 白名单归一化 → 本地缓存。不执行 feed 里的任何脚本,
@@ -2648,6 +2646,7 @@ function hostUpdateJobScript(array $job): string
 
 function runHostUpdateAsync(string $targetVersion, string $requestId): array
 {
+    fail(409, '宿主后端由 Unraid 插件管理，请在「插件」页面检查并安装更新');
     if (!is_executable(DOCKER_UPDATE_SETSID)) fail(503, '宿主缺少 setsid,无法安全跟踪升级任务');
     if (!is_dir(HOST_UPDATE_DIR) && !@mkdir(HOST_UPDATE_DIR, 0700, true) && !is_dir(HOST_UPDATE_DIR)) {
         fail(500, '宿主升级任务目录创建失败');
@@ -5864,26 +5863,14 @@ function runServerPower(array $body): void
 
 /**
  * 宿主能力自检:只读、不执行外部命令(docker/emcmd 只查文件存在性)、不联网。
- * 用途:Unraid OS 升级后,前端按 deps 降级对应功能,而不是运行时报错;
- * apiSha256 与 bootApiSha256 不一致说明执行位置与正本不同步(可能恢复成旧版)。
+ * 插件版本与 Docker/Web 版本彼此独立；插件升级由 Unraid 官方插件管理器执行。
  */
 function readCapabilities(): array
 {
-    $bootDir = '/boot/config/plugins/unraid-mobile';
     $unraidVersion = '';
     if (is_file('/etc/unraid-version')) {
         $ini = @parse_ini_file('/etc/unraid-version');
         $unraidVersion = trim((string) ($ini['version'] ?? ''));
-    }
-
-    // go 恢复钩子落盘的错误日志:存在即上次启动恢复有异常;截断回传,避免异常大文件撑爆响应
-    $restoreError = null;
-    $restoreLog = $bootDir . '/restore-error.log';
-    if (is_file($restoreLog)) {
-        $raw = trim((string) @file_get_contents($restoreLog));
-        if ($raw !== '') {
-            $restoreError = strlen($raw) > 2000 ? substr($raw, 0, 2000) . '…' : $raw;
-        }
     }
 
     $sha = static function (string $file): ?string {
@@ -5896,12 +5883,16 @@ function readCapabilities(): array
 
     return [
         'appVersion' => APP_VERSION,
-        'hostUpdateSupported' => true,
+        'pluginVersion' => APP_VERSION,
+        'installationKind' => 'plugin',
+        'hostUpdateSupported' => false,
+        'pluginUpdateSupported' => true,
         'unraidVersion' => $unraidVersion,
         'phpVersion' => PHP_VERSION,
         'apiSha256' => $sha(__FILE__),
-        'bootApiSha256' => $sha($bootDir . '/api.php'),
-        'restoreError' => $restoreError,
+        // Retained for older clients; a plugin has no separate flash "master" copy.
+        'bootApiSha256' => $sha(__FILE__),
+        'restoreError' => null,
         'deps' => [
             'templateUserDir' => is_dir(TEMPLATE_USER_DIR) && is_writable(TEMPLATE_USER_DIR),
             'updateContainerScript' => is_file(DOCKER_UPDATE_SCRIPT),
