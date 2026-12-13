@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.7.5] - 2026-12-14
+
+### Fixed
+
+- Prevent Web startup and server-switch rechecks from downgrading an activated user to unverified when the network or activation service is unavailable, or the server `flashGuid` temporarily cannot be read; Pro now remains active during such failures, and only an explicit HTTP 409 cross-server binding response locks it
+- Web and the native app now restore directly offline when the local activation receipt matches the current Key and `flashGuid`, without contacting the activation center; first manual activation still requires network access, and changing servers still requires an online recheck
+
 ## [1.7.4] - 2026-12-14
 
 ### Fixed
@@ -79,6 +86,17 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 - Verified on a real Unraid 7.4.1 host with PHP 8.4: legacy migration, credential/license preservation, forced plugin reinstall, capabilities, network and dashboard metrics, Pro Compose listing across 19 stacks, and CPU temperature all pass; dev/prod run the candidate image successfully
 - Plugin lifecycle tests cover fresh install, dependency installation, mismatched legacy copies, migration, reinstall/restart recovery, and removal. Full Web/host tests, native XCTest, lint, production builds, and local image smoke checks pass
+
+## [TestFlight 2.0.0 (206)] - 2026-12-14
+
+### Fixed
+
+- Restore directly offline when the local activation receipt matches the current Key and `flashGuid`, without contacting the activation center
+- Preserve mandatory network access for first activation, online rechecks after changing servers, and cross-server rejection on an explicit HTTP 409 response
+
+### Notes
+
+- Coordinated with Web/Docker/host plugin v1.7.5; all 1115 native XCTest cases pass
 
 ## [TestFlight 2.0.0 (205)] - 2026-12-13
 

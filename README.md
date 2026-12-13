@@ -244,9 +244,9 @@ existing installer. The installer downloads the remaining agent files, verifying
 um_install_dir="$(mktemp -d /tmp/unraid-mobile-install.XXXXXX)" \
   && mkdir -p "$um_install_dir/scripts" "$um_install_dir/compose-api" \
   && curl -fsSL -o "$um_install_dir/scripts/bootstrap-host.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.4/scripts/bootstrap-host.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.5/scripts/bootstrap-host.sh \
   && curl -fsSL -o "$um_install_dir/compose-api/install-compose-api.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.4/compose-api/install-compose-api.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.5/compose-api/install-compose-api.sh \
   && bash "$um_install_dir/scripts/bootstrap-host.sh"
 ```
 
@@ -298,6 +298,16 @@ The app, Web UI and native iOS source code are closed-source and maintained in a
 ## Changelog
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
+
+### v1.7.5 (2026-12-14)
+
+- Prevent Web rechecks from revoking Pro for activated users during network or activation-service failures, or when the server identity is temporarily unavailable; only an explicit HTTP 409 cross-server response locks it
+- Web and native now restore directly offline with a matching local activation receipt instead of contacting the center; first activation still requires network access, and changing servers still requires an online recheck
+
+### TestFlight 2.0.0 (206) (2026-12-14)
+
+- Restore native activation directly offline when the local receipt matches, without contacting the activation center; first-activation, server-change recheck and cross-server rejection rules remain unchanged
+- Coordinated with Web/Docker/host plugin v1.7.5; all 1115 native XCTest cases pass
 
 ### v1.7.4 (2026-12-14)
 
