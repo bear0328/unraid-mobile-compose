@@ -40,6 +40,9 @@ declare(strict_types=1);
  *   GET  ?action=updates                    有更新的镜像 ref 列表(合并 webGui 主缓存与
  *                                           Compose 补充缓存,剥 library/ 前缀;补充缓存
  *                                           过期时后台补扫,请求不同步等待 Registry)
+ *   GET  ?action=updates&meta=1             同上,另附 running/completed/total/lastCheckedAt 等扫描状态
+ *   GET  ?action=updatescan                 只读扫描状态(不触发新扫描)
+ *   PUT  {action:updatecheck}               强制后台复查全部当前镜像;已有扫描则附着,不拉取/重建容器
  *   GET  ?action=containericons             全部容器名 → 图标引用(手工优先,模板/CA/索引兜底)
  *   GET  ?action=iconfile&id=X              已上传图标(鉴权二进制响应,仅内容哈希文件)
  *   PUT  {action:seticon,target,name,icon|data}
@@ -94,7 +97,7 @@ declare(strict_types=1);
  */
 
 // 与 package.json 同步；capabilities 报告当前执行的宿主后端版本,不能据此推断容器镜像版本。
-const APP_VERSION = '1.7.6';
+const APP_VERSION = '1.7.7';
 const PROJECTS_DIR = '/boot/config/plugins/compose.manager/projects';
 // 【续 49.2 2026-07-19】key 文件挪到 flash 盘统一路径 — 消灭最后一个 per-user 路径
 // (appdata 目录名因用户/容器名而异,/boot/config 全 unRAID 一致,api.php 由此零参数化)
@@ -109,6 +112,7 @@ const AUDIT_MAX_BYTES = 1048576;
 const UPDATE_STATUS_FILE = '/var/lib/docker/unraid-update-status.json';
 const UPDATE_EXTRA_STATUS_FILE = '/tmp/unraid-mobile-update-status.json';
 const UPDATE_SCAN_LOCK_FILE = '/tmp/unraid-mobile-update-scan.lock';
+const UPDATE_SCAN_STATUS_FILE = '/tmp/unraid-mobile-update-scan-status.json';
 const UPDATE_SCAN_INTERVAL = 86400;
 const UPDATE_SCAN_RETRY_INTERVAL = 300;
 
@@ -1212,6 +1216,54 @@ function readVmLog(string $vm, int $offset): array
  * 补充缓存过期时后台补扫。HTTP 请求只读现有结果,不同步等待 Registry;
  * flock 防止并发请求启动多个扫描进程,锁文件保留在 tmpfs 中。
  */
+function writeImageUpdateScanStatus(array $status): void
+{
+    $json = json_encode($status, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($json === false) {
+        return;
+    }
+    $tmp = UPDATE_SCAN_STATUS_FILE . '.tmp-' . getmypid();
+    if (@file_put_contents($tmp, $json, LOCK_EX) !== false) {
+        @chmod($tmp, 0600);
+        @rename($tmp, UPDATE_SCAN_STATUS_FILE);
+    } else {
+        @unlink($tmp);
+    }
+}
+
+/** 启动全局唯一的只读 Registry 扫描;撞锁返回 false,由调用方附着现有任务。 */
+function startImageUpdateScan(int $baseCheckedAt = 0, bool $force = false): bool
+{
+    if (!is_file(__DIR__ . '/update-status.php')) {
+        return false;
+    }
+    $lock = @fopen(UPDATE_SCAN_LOCK_FILE, 'c');
+    if ($lock === false) {
+        return false;
+    }
+    if (!@flock($lock, LOCK_EX | LOCK_NB)) {
+        @fclose($lock);
+        return false;
+    }
+    @flock($lock, LOCK_UN);
+    @fclose($lock);
+    // 先落 running,覆盖 worker 尚未取得锁的启动间隙;30s 未持锁会由状态读取方判异常。
+    writeImageUpdateScanStatus([
+        'running' => true,
+        'startedAt' => time(),
+        'finishedAt' => null,
+        'lastCheckedAt' => null,
+        'completed' => 0,
+        'total' => null,
+        'failed' => 0,
+        'lastError' => null,
+    ]);
+    $command = PATH_ENV . ' nohup /usr/bin/php ' . escapeshellarg(__DIR__ . '/update-status.php') . ' --scan';
+    $command .= $force ? ' --force' : ' --after ' . $baseCheckedAt;
+    exec($command . ' > /dev/null 2>&1 < /dev/null &');
+    return true;
+}
+
 function scheduleImageUpdateScan(array $extra): void
 {
     $interval = UPDATE_SCAN_INTERVAL;
@@ -1236,23 +1288,59 @@ function scheduleImageUpdateScan(array $extra): void
     if ($checkedAt !== false && time() - $checkedAt < $interval) {
         return;
     }
-    if (!is_file(__DIR__ . '/update-status.php')) {
-        return;
-    }
+    startImageUpdateScan($baseCheckedAt);
+}
+
+/** 扫描状态可从任意 App 实例恢复;锁是真运行态,状态文件提供进度与完成时间。 */
+function readImageUpdateScanStatus(): array
+{
+    $status = readJsonFile(UPDATE_SCAN_STATUS_FILE) ?? [];
     $lock = @fopen(UPDATE_SCAN_LOCK_FILE, 'c');
-    if ($lock === false) {
-        return;
+    $acquired = $lock !== false && @flock($lock, LOCK_EX | LOCK_NB);
+    $held = $lock !== false && !$acquired;
+    if ($acquired) {
+        @flock($lock, LOCK_UN);
     }
-    if (!@flock($lock, LOCK_EX | LOCK_NB)) {
+    if (is_resource($lock)) {
         @fclose($lock);
-        return;
     }
-    @flock($lock, LOCK_UN);
-    @fclose($lock);
-    exec(
-        PATH_ENV . ' nohup /usr/bin/php ' . escapeshellarg(__DIR__ . '/update-status.php')
-        . ' --scan --after ' . $baseCheckedAt . ' > /dev/null 2>&1 &'
-    );
+    $startedAt = is_int($status['startedAt'] ?? null) ? $status['startedAt'] : null;
+    $reportedRunning = ($status['running'] ?? null) === true;
+    $starting = $reportedRunning && $startedAt !== null && time() - $startedAt < 30;
+    $running = $held || $starting;
+    $finishedAt = is_int($status['finishedAt'] ?? null) ? $status['finishedAt'] : null;
+    $lastCheckedAt = is_int($status['lastCheckedAt'] ?? null) ? $status['lastCheckedAt'] : $finishedAt;
+    if ($lastCheckedAt === null) {
+        // 升级后尚无状态文件时,用逐项 Registry 检查时间提供只读历史值。
+        $extra = readJsonFile(UPDATE_EXTRA_STATUS_FILE) ?? [];
+        foreach ($extra as $entry) {
+            $checkedAt = is_array($entry) && is_int($entry['checkedAt'] ?? null) ? $entry['checkedAt'] : 0;
+            $lastCheckedAt = max($lastCheckedAt ?? 0, $checkedAt);
+        }
+        if ($lastCheckedAt === 0) {
+            $lastCheckedAt = null;
+        }
+    }
+    $lastError = is_string($status['lastError'] ?? null) && $status['lastError'] !== ''
+        ? $status['lastError'] : null;
+    if ($reportedRunning && !$running && $finishedAt === null && $lastError === null) {
+        $lastError = '扫描进程异常退出，请重试';
+    }
+    return [
+        'running' => $running,
+        'startedAt' => $startedAt,
+        'finishedAt' => $finishedAt,
+        'lastCheckedAt' => $lastCheckedAt,
+        'completed' => is_int($status['completed'] ?? null) ? $status['completed'] : null,
+        'total' => is_int($status['total'] ?? null) ? $status['total'] : null,
+        'failed' => is_int($status['failed'] ?? null) ? $status['failed'] : null,
+        'lastError' => $lastError,
+    ];
+}
+
+function readImageUpdateMetadata(): array
+{
+    return ['updates' => readImageUpdates(), 'metadataSupported' => true] + readImageUpdateScanStatus();
 }
 
 /**
@@ -6038,8 +6126,15 @@ if ($method === 'GET') {
         ok($job);
     }
 
+    if ($action === 'updatescan') {
+        ok(readImageUpdateScanStatus());
+    }
+
     // 【续 112】有更新的镜像 ref 列表(直读更新缓存,剥 library/ 前缀;纯文件读,不唤盘)
     if ($action === 'updates') {
+        if (($_GET['meta'] ?? null) === '1') {
+            ok(readImageUpdateMetadata());
+        }
         ok(readImageUpdates());
     }
 
@@ -6199,6 +6294,16 @@ if ($method === 'PUT' && str_contains((string) ($_SERVER['CONTENT_TYPE'] ?? ''),
         ok(['active' => true]);
     }
     requireProAction($action, 'PUT');
+
+    // 用户显式强制复查 Registry;只读网络检查,不拉取镜像、不重建容器,重复点击附着现有扫描。
+    if ($action === 'updatecheck') {
+        $started = startImageUpdateScan(0, true);
+        $status = readImageUpdateScanStatus();
+        if (!$started && !($status['running'] ?? false)) {
+            fail(503, '无法启动镜像更新检查，请稍后重试');
+        }
+        ok(readImageUpdateMetadata());
+    }
 
     if ($action === 'plugincheck') {
         $jobId = startPluginJob('plugincheck');

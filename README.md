@@ -244,9 +244,9 @@ existing installer. The installer downloads the remaining agent files, verifying
 um_install_dir="$(mktemp -d /tmp/unraid-mobile-install.XXXXXX)" \
   && mkdir -p "$um_install_dir/scripts" "$um_install_dir/compose-api" \
   && curl -fsSL -o "$um_install_dir/scripts/bootstrap-host.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.6/scripts/bootstrap-host.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.7/scripts/bootstrap-host.sh \
   && curl -fsSL -o "$um_install_dir/compose-api/install-compose-api.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.6/compose-api/install-compose-api.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.7/compose-api/install-compose-api.sh \
   && bash "$um_install_dir/scripts/bootstrap-host.sh"
 ```
 
@@ -298,6 +298,17 @@ The app, Web UI and native iOS source code are closed-source and maintained in a
 ## Changelog
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
+
+### v1.7.7 (2026-12-15)
+
+- Add “Check for updates” to the native container overview, forcing a background Registry recheck with progress, last-check time and partial-verification status
+- Preserve the legacy host `updates` endpoint while adding scan metadata, lightweight status and force-check support; enhancement failures no longer silently retain stale counts
+- No new Web features; coordinated with TestFlight 2.0.0 (207)
+
+### TestFlight 2.0.0 (207) (2026-12-15)
+
+- Separate ordinary refresh from forced update checks; show progress in the foreground, suspend observation in the background and reattach without replaying the action
+- Surface update-status errors and persist the last check time with snapshots; all 1118 native XCTest cases pass
 
 ### v1.7.6 (2026-12-14)
 

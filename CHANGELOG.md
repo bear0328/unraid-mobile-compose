@@ -2,6 +2,33 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.7.7] - 2026-12-15
+
+### Added
+
+- Add “Check for updates” to the native container overview: explicitly force a background Registry recheck with progress, last-check time and counts for images that could not be verified online
+- Add scan metadata, lightweight status and force-check endpoints to the host backend while preserving the existing `updates` array contract; a global lock reuses an active scan
+
+### Fixed
+
+- Clearly warn that update counts may be outdated when the update enhancement fails instead of silently retaining an old snapshot or raw GraphQL flags
+- Suspend scan-status polling in the background and reattach with read-only requests in the foreground without replaying the force-check action
+
+### Notes
+
+- No new Web features; publish coordinated Web/Docker/host plugin v1.7.7 and TestFlight 2.0.0 (207) builds
+
+## [TestFlight 2.0.0 (207)] - 2026-12-15
+
+### Added
+
+- Separate ordinary refresh from “Check for updates” on the Containers page, with per-image progress, completion time and partial-verification status for forced scans
+- Present update-enhancement errors separately and persist the latest Registry check time with the list snapshot
+
+### Notes
+
+- All 1118 native XCTest cases pass; a real Unraid forced scan and paired Chinese/English UI checks pass
+
 ## [1.7.6] - 2026-12-14
 
 ### Added

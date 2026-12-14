@@ -12,8 +12,9 @@
  *       php update-status.php --image <ref>   — 单镜像容器更新后
  *       php update-status.php --compose <project> <working_dir> <config_file>...
  *                                               — 外部 Compose,保留项目与多配置文件参数
- *       php update-status.php --scan [--after UNIX_TS]
- *                                               — 独立复查全部当前镜像;after 之前的缓存项绕过常规 TTL
+ *       php update-status.php --scan [--after UNIX_TS] [--force]
+ *                                               — 独立复查全部当前镜像;after 之前的缓存项绕过常规 TTL;
+ *                                               force 绕过所有 TTL,并写入可供 App 附着的扫描进度
  * 无参数 / 无镜像 → 静默 exit 0;主缓存缺失或损坏时仍同步补充缓存(绝不影响主流程)
  */
 
@@ -24,6 +25,7 @@ if (PHP_SAPI !== 'cli' || $argc < 2) {
 $statusFile = '/var/lib/docker/unraid-update-status.json';
 $extraStatusFile = '/tmp/unraid-mobile-update-status.json';
 $scanLockFile = '/tmp/unraid-mobile-update-scan.lock';
+$scanStatusFile = '/tmp/unraid-mobile-update-scan-status.json';
 const SCAN_SUCCESS_TTL = 86400;
 const SCAN_RETRY_TTL = 300;
 
@@ -64,8 +66,30 @@ function syncExtraImageUpdates(string $extraStatusFile, string $lockFile, array 
     }
 }
 
-function scanImageUpdates(string $extraStatusFile, string $lockFile, int $refreshIfCheckedBefore = 0): void
+function writeImageScanStatus(string $path, array $status): void
 {
+    if ($path === '') {
+        return;
+    }
+    $json = json_encode($status, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($json === false) {
+        return;
+    }
+    $tmp = $path . '.tmp-' . getmypid();
+    if (@file_put_contents($tmp, $json, LOCK_EX) !== false) {
+        @chmod($tmp, 0600);
+        @rename($tmp, $path);
+    } else {
+        @unlink($tmp);
+    }
+}
+
+function scanImageUpdates(
+    string $extraStatusFile,
+    string $lockFile,
+    int $refreshIfCheckedBefore = 0,
+    string $statusFile = ''
+): void {
     $lock = @fopen($lockFile, 'c');
     if ($lock === false || !@flock($lock, LOCK_EX | LOCK_NB)) {
         if (is_resource($lock)) {
@@ -96,6 +120,16 @@ function scanImageUpdates(string $extraStatusFile, string $lockFile, int $refres
             $targets[$key] = true;
         }
 
+        $total = count($targets);
+        $completed = 0;
+        $failed = 0;
+        $startedAt = time();
+        writeImageScanStatus($statusFile, [
+            'running' => true, 'startedAt' => $startedAt, 'finishedAt' => null,
+            'lastCheckedAt' => null, 'completed' => 0, 'total' => $total,
+            'failed' => 0, 'lastError' => null,
+        ]);
+
         $extra = [];
         foreach (array_keys($targets) as $image) {
             $old = is_array($previous[$image] ?? null) ? $previous[$image] : null;
@@ -110,6 +144,12 @@ function scanImageUpdates(string $extraStatusFile, string $lockFile, int $refres
             if ($old !== null && $checkedAt >= $refreshIfCheckedBefore
                 && $checkedAt > 0 && time() - $checkedAt < $ttl) {
                 $extra[$image] = $old;
+                $completed++;
+                writeImageScanStatus($statusFile, [
+                    'running' => true, 'startedAt' => $startedAt, 'finishedAt' => null,
+                    'lastCheckedAt' => null, 'completed' => $completed, 'total' => $total,
+                    'failed' => $failed, 'lastError' => null,
+                ]);
                 continue;
             }
 
@@ -132,6 +172,15 @@ function scanImageUpdates(string $extraStatusFile, string $lockFile, int $refres
                 'status' => !$succeeded && $oldRemote !== null ? 'stale' : 'undef',
                 'checkedAt' => time(),
             ];
+            if (!$succeeded) {
+                $failed++;
+            }
+            $completed++;
+            writeImageScanStatus($statusFile, [
+                'running' => true, 'startedAt' => $startedAt, 'finishedAt' => null,
+                'lastCheckedAt' => null, 'completed' => $completed, 'total' => $total,
+                'failed' => $failed, 'lastError' => null,
+            ]);
         }
         ksort($extra);
         $tmp = $extraStatusFile . '.tmp-' . getmypid();
@@ -140,6 +189,12 @@ function scanImageUpdates(string $extraStatusFile, string $lockFile, int $refres
         } else {
             @unlink($tmp);
         }
+        $finishedAt = time();
+        writeImageScanStatus($statusFile, [
+            'running' => false, 'startedAt' => $startedAt, 'finishedAt' => $finishedAt,
+            'lastCheckedAt' => $finishedAt, 'completed' => $completed, 'total' => $total,
+            'failed' => $failed, 'lastError' => null,
+        ]);
     } finally {
         @flock($lock, LOCK_UN);
         @fclose($lock);
@@ -148,10 +203,12 @@ function scanImageUpdates(string $extraStatusFile, string $lockFile, int $refres
 
 if ($argv[1] === '--scan') {
     $afterIndex = array_search('--after', $argv, true);
-    $refreshIfCheckedBefore = is_int($afterIndex) && isset($argv[$afterIndex + 1])
-        ? max(0, (int) $argv[$afterIndex + 1])
-        : 0;
-    scanImageUpdates($extraStatusFile, $scanLockFile, $refreshIfCheckedBefore);
+    $force = in_array('--force', $argv, true);
+    $refreshIfCheckedBefore = $force ? PHP_INT_MAX
+        : (is_int($afterIndex) && isset($argv[$afterIndex + 1])
+            ? max(0, (int) $argv[$afterIndex + 1])
+            : 0);
+    scanImageUpdates($extraStatusFile, $scanLockFile, $refreshIfCheckedBefore, $scanStatusFile);
     exit(0);
 }
 
