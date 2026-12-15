@@ -303,6 +303,10 @@ Full history in [CHANGELOG.md](CHANGELOG.md).
 
 - Fix the component-versions page getting stuck on "Checking…": the page now loads on its own and retries after cancellation
 
+### TestFlight 2.0.0 (211) (2026-12-15)
+
+- Fix the Update Host Plugin button doing nothing: stacked confirmation alerts meant only the Docker alert worked; they now share a single alert
+
 ### v1.7.9 (2026-12-15)
 
 - Show current and latest release versions for the host plugin and Docker image; the host reads the public plugin manifest, the same source as Unraid Plugin Manager
