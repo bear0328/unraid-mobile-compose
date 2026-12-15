@@ -20,6 +20,16 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 - No new Web features; publish coordinated Web/Docker/host plugin v1.7.9 and TestFlight 2.0.0 (209) builds
 
+## [1.7.12] - 2026-12-15
+
+### Added
+
+- Prefer the http_proxy environment variable injected by Unraid Outgoing Proxy Manager via local_prepend.php, so an enabled OPM works with zero configuration and shares the same egress as every system PHP/download channel. Precedence: OPM env > own proxy file > CA proxy.cfg > direct
+
+### Notes
+
+- No new Web features and no native app changes; Web/Docker/host plugin release only
+
 ## [1.7.11] - 2026-12-15
 
 ### Added
