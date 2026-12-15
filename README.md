@@ -244,9 +244,9 @@ existing installer. The installer downloads the remaining agent files, verifying
 um_install_dir="$(mktemp -d /tmp/unraid-mobile-install.XXXXXX)" \
   && mkdir -p "$um_install_dir/scripts" "$um_install_dir/compose-api" \
   && curl -fsSL -o "$um_install_dir/scripts/bootstrap-host.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.12/scripts/bootstrap-host.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.13/scripts/bootstrap-host.sh \
   && curl -fsSL -o "$um_install_dir/compose-api/install-compose-api.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.12/compose-api/install-compose-api.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.13/compose-api/install-compose-api.sh \
   && bash "$um_install_dir/scripts/bootstrap-host.sh"
 ```
 
@@ -306,6 +306,11 @@ Full history in [CHANGELOG.md](CHANGELOG.md).
 ### TestFlight 2.0.0 (211) (2026-12-15)
 
 - Fix the Update Host Plugin button doing nothing: stacked confirmation alerts meant only the Docker alert worked; they now share a single alert
+
+### v1.7.13 (2026-12-15)
+
+- Fix plugin updates being misreported as "already current" since 1.7.10: version_compare now drives update decisions instead of strcmp, ending false-success jobs
+- Web/Docker/host plugin release; TestFlight 2.0.0 (212) also force-refreshes the container list before Docker updates
 
 ### v1.7.12 (2026-12-15)
 

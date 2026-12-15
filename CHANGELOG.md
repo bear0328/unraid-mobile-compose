@@ -20,6 +20,18 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 - No new Web features; publish coordinated Web/Docker/host plugin v1.7.9 and TestFlight 2.0.0 (209) builds
 
+## [1.7.13] - 2026-12-15
+
+### Fixed
+
+- Fix plugin updates being misreported as "already current" since 1.7.10: the plugin worker compared versions with strcmp, which ranks 1.7.12 below 1.7.9, so the update job reported success without updating. Now uses version_compare
+
+## [TestFlight 2.0.0 (212)] - 2026-12-15
+
+### Fixed
+
+- Force-refresh the container list before a Docker update from the component-versions page, fixing "container replaced externally" when the container was rebuilt outside the app
+
 ## [1.7.12] - 2026-12-15
 
 ### Added

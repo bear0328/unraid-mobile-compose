@@ -267,7 +267,9 @@ function checkPlugin(string $id, array &$cache): string
         if ($entry['statusMessage'] !== null) {
             $entry['status'] = 'incompatible';
         } else {
-            $entry['status'] = strcmp($latest, $current) > 0 ? 'updateAvailable' : 'current';
+            // 语义化版本比较:strcmp 会把 1.7.12 判为小于 1.7.9(第 4 字符 '1'<'9'),
+            // 导致 1.7.10 起永远误报「已是最新」而不执行更新(2026-12-15 实证)。
+            $entry['status'] = version_compare($latest, $current, '>') ? 'updateAvailable' : 'current';
         }
         $cache['plugins'][$id] = $entry;
         saveCache($cache);
