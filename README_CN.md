@@ -200,11 +200,22 @@ App、Web 界面和原生 iOS 的完整可构建源码闭源，保存在私有�
 | 列表 | ✅ | domains { name, uuid, state } |
 | 启停 | ✅ | mutation |
 | 静态配置 | ✅(Pro) | compose-api 读取 libvirt XML：vCPU/内存分配/磁盘/网络/直通/快照/固件 |
-| 实时性能 / QEMU 日志 | ✅(Pro) | compose-api 读取 libvirt domstats 原始计数器与 QEMU/libvirt 日志；仅单 VM 详情按需采样 |
+| 按需性能 / QEMU 日志 | ✅(Pro) | compose-api 读取 libvirt domstats 原始计数器与 QEMU/libvirt 日志；单 VM 详情显式双帧采样、日志手动增量刷新 |
 
 ## 更新日志
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
+
+### v1.7.8(2026-12-15)
+
+- 强制更新检查逐项展示 Registry 在线验证结果，包括本地镜像、未找到、超时、限流和鉴权失败详情
+- 原生被动页面与日志首载后改为手动刷新；仅可见总览的实时指标保持 2 秒轮询，VM 性能改为显式双帧快照
+- Web 不新增功能；与 TestFlight 2.0.0(208) 配套发布
+
+### TestFlight 2.0.0(208)(2026-12-15)
+
+- 更新检查展开面板展示逐镜像验证详情，活跃任务按原 ID 附着且绝不重放
+- 移除生命周期刷新，保留日志增量游标和手动刷新；完整原生 XCTest 1120 项及中英文同场景 UI 验收通过
 
 ### v1.7.7(2026-12-15)
 

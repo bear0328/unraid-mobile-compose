@@ -97,7 +97,7 @@ declare(strict_types=1);
  */
 
 // 与 package.json 同步；capabilities 报告当前执行的宿主后端版本,不能据此推断容器镜像版本。
-const APP_VERSION = '1.7.7';
+const APP_VERSION = '1.7.8';
 const PROJECTS_DIR = '/boot/config/plugins/compose.manager/projects';
 // 【续 49.2 2026-07-19】key 文件挪到 flash 盘统一路径 — 消灭最后一个 per-user 路径
 // (appdata 目录名因用户/容器名而异,/boot/config 全 unRAID 一致,api.php 由此零参数化)
@@ -1256,6 +1256,8 @@ function startImageUpdateScan(int $baseCheckedAt = 0, bool $force = false): bool
         'completed' => 0,
         'total' => null,
         'failed' => 0,
+        'localOnly' => 0,
+        'unverified' => [],
         'lastError' => null,
     ]);
     $command = PATH_ENV . ' nohup /usr/bin/php ' . escapeshellarg(__DIR__ . '/update-status.php') . ' --scan';
@@ -1273,7 +1275,8 @@ function scheduleImageUpdateScan(array $extra): void
             continue;
         }
         $remote = $entry['remote'] ?? null;
-        if (!is_string($remote) || $remote === '' || ($entry['status'] ?? null) === 'stale') {
+        if (($entry['status'] ?? null) !== 'local'
+            && (!is_string($remote) || $remote === '' || ($entry['status'] ?? null) === 'stale')) {
             $interval = min($interval, UPDATE_SCAN_RETRY_INTERVAL);
         }
         // 主缓存整体重写会刷新文件 mtime，使所有同键主缓存项暂时覆盖补充缓存。
@@ -1326,6 +1329,18 @@ function readImageUpdateScanStatus(): array
     if ($reportedRunning && !$running && $finishedAt === null && $lastError === null) {
         $lastError = '扫描进程异常退出，请重试';
     }
+    $allowedReasons = ['local', 'timeout', 'rateLimited', 'unauthorized', 'notFound', 'network', 'invalidResponse', 'unknown'];
+    $unverified = [];
+    foreach (array_slice(is_array($status['unverified'] ?? null) ? $status['unverified'] : [], 0, 100) as $issue) {
+        if (!is_array($issue) || !is_string($issue['image'] ?? null) || $issue['image'] === '') {
+            continue;
+        }
+        $reason = is_string($issue['reason'] ?? null) && in_array($issue['reason'], $allowedReasons, true)
+            ? $issue['reason'] : 'unknown';
+        $detail = is_string($issue['detail'] ?? null) && $issue['detail'] !== ''
+            ? substr($issue['detail'], -500) : null;
+        $unverified[] = ['image' => $issue['image'], 'reason' => $reason, 'detail' => $detail];
+    }
     return [
         'running' => $running,
         'startedAt' => $startedAt,
@@ -1334,6 +1349,8 @@ function readImageUpdateScanStatus(): array
         'completed' => is_int($status['completed'] ?? null) ? $status['completed'] : null,
         'total' => is_int($status['total'] ?? null) ? $status['total'] : null,
         'failed' => is_int($status['failed'] ?? null) ? $status['failed'] : null,
+        'localOnly' => is_int($status['localOnly'] ?? null) ? $status['localOnly'] : null,
+        'unverified' => $unverified,
         'lastError' => $lastError,
     ];
 }

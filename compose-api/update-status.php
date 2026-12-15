@@ -84,6 +84,44 @@ function writeImageScanStatus(string $path, array $status): void
     }
 }
 
+/** 把 buildx/Registry 错误归一为稳定原因码；detail 只作诊断，不作为 App 文案依据。 */
+function classifyImageUpdateFailure(int $exitCode, string $error, bool $invalidManifest = false): array
+{
+    $normalized = strtolower(trim($error));
+    $reason = 'unknown';
+    if ($invalidManifest) {
+        $reason = 'invalidResponse';
+    } elseif ($exitCode === 124 || preg_match('/(?:i\/o |tls handshake |context deadline )?timeout|timed out|deadline exceeded/', $normalized)) {
+        $reason = 'timeout';
+    } elseif (str_contains($normalized, 'toomanyrequests') || str_contains($normalized, 'too many requests')
+        || str_contains($normalized, 'rate limit') || preg_match('/\b429\b/', $normalized)) {
+        $reason = 'rateLimited';
+    } elseif (str_contains($normalized, 'manifest unknown') || str_contains($normalized, 'not found')
+        || str_contains($normalized, 'no such manifest') || str_contains($normalized, 'does not exist')
+        || preg_match('/\b404\b/', $normalized)) {
+        $reason = 'notFound';
+    } elseif (str_contains($normalized, 'unauthorized') || str_contains($normalized, 'authentication required')
+        || str_contains($normalized, 'authorization failed') || str_contains($normalized, 'access denied')
+        || str_contains($normalized, 'forbidden') || preg_match('/\b40[13]\b/', $normalized)) {
+        $reason = 'unauthorized';
+    } elseif (str_contains($normalized, 'no such host') || str_contains($normalized, 'network is unreachable')
+        || str_contains($normalized, 'connection refused') || str_contains($normalized, 'connection reset')
+        || str_contains($normalized, 'temporary failure') || str_contains($normalized, 'proxyconnect')
+        || str_contains($normalized, 'tls') || str_contains($normalized, 'certificate')
+        || str_contains($normalized, 'dns') || str_contains($normalized, 'eof')) {
+        $reason = 'network';
+    }
+    // 控制字符与多行日志不进 UI；保留末尾错误通常比命令前缀更有用。
+    $detail = preg_replace('/[\x00-\x1F\x7F]+/', ' ', trim($error)) ?? '';
+    $detail = trim((string) preg_replace('/\s+/', ' ', $detail));
+    if (function_exists('mb_substr')) {
+        $detail = mb_substr($detail, -500);
+    } else {
+        $detail = substr($detail, -500);
+    }
+    return ['reason' => $reason, 'detail' => $detail === '' ? null : $detail];
+}
+
 function scanImageUpdates(
     string $extraStatusFile,
     string $lockFile,
@@ -123,11 +161,13 @@ function scanImageUpdates(
         $total = count($targets);
         $completed = 0;
         $failed = 0;
+        $localOnly = 0;
+        $unverified = [];
         $startedAt = time();
         writeImageScanStatus($statusFile, [
             'running' => true, 'startedAt' => $startedAt, 'finishedAt' => null,
             'lastCheckedAt' => null, 'completed' => 0, 'total' => $total,
-            'failed' => 0, 'lastError' => null,
+            'failed' => 0, 'localOnly' => 0, 'unverified' => [], 'lastError' => null,
         ]);
 
         $extra = [];
@@ -136,7 +176,8 @@ function scanImageUpdates(
             $oldRemote = $old !== null && is_string($old['remote'] ?? null) && $old['remote'] !== ''
                 ? $old['remote']
                 : null;
-            $needsRetry = $oldRemote === null || ($old['status'] ?? null) === 'stale';
+            $needsRetry = ($old['status'] ?? null) !== 'local'
+                && ($oldRemote === null || ($old['status'] ?? null) === 'stale');
             $ttl = $needsRetry ? SCAN_RETRY_TTL : SCAN_SUCCESS_TTL;
             $checkedAt = $old !== null && is_int($old['checkedAt'] ?? null) ? $old['checkedAt'] : 0;
             // 主缓存整体重写后，较早的补充缓存项必须重新查远端；否则常规 24h TTL
@@ -144,27 +185,75 @@ function scanImageUpdates(
             if ($old !== null && $checkedAt >= $refreshIfCheckedBefore
                 && $checkedAt > 0 && time() - $checkedAt < $ttl) {
                 $extra[$image] = $old;
+                $oldReason = is_string($old['reason'] ?? null) ? $old['reason'] : null;
+                if (($old['status'] ?? null) === 'local' || $oldReason === 'local') {
+                    $localOnly++;
+                } elseif (($old['status'] ?? null) === 'stale' || $oldRemote === null) {
+                    $failed++;
+                }
+                if ($oldReason !== null) {
+                    $unverified[] = [
+                        'image' => $image,
+                        'reason' => $oldReason,
+                        'detail' => is_string($old['detail'] ?? null) ? $old['detail'] : null,
+                    ];
+                }
                 $completed++;
                 writeImageScanStatus($statusFile, [
                     'running' => true, 'startedAt' => $startedAt, 'finishedAt' => null,
                     'lastCheckedAt' => null, 'completed' => $completed, 'total' => $total,
-                    'failed' => $failed, 'lastError' => null,
+                    'failed' => $failed, 'localOnly' => $localOnly,
+                    'unverified' => $unverified, 'lastError' => null,
+                ]);
+                continue;
+            }
+
+            // 没有 RepoDigests 且没有历史远端结果的镜像通常是本机构建且从未推送，
+            // 不应访问 Registry，也不计入“检查失败”。
+            $inspectOut = [];
+            $inspectCode = 0;
+            @exec(
+                '/usr/bin/docker image inspect ' . escapeshellarg($image)
+                . " --format '{{json .RepoDigests}}' 2>/dev/null",
+                $inspectOut,
+                $inspectCode
+            );
+            $repoDigests = json_decode(trim(implode("\n", $inspectOut)), true);
+            if ($oldRemote === null && $inspectCode === 0 && is_array($repoDigests) && $repoDigests === []) {
+                $extra[$image] = [
+                    'local' => null, 'remote' => null, 'status' => 'local',
+                    'checkedAt' => time(), 'reason' => 'local', 'detail' => null,
+                ];
+                $localOnly++;
+                $unverified[] = ['image' => $image, 'reason' => 'local', 'detail' => null];
+                $completed++;
+                writeImageScanStatus($statusFile, [
+                    'running' => true, 'startedAt' => $startedAt, 'finishedAt' => null,
+                    'lastCheckedAt' => null, 'completed' => $completed, 'total' => $total,
+                    'failed' => $failed, 'localOnly' => $localOnly,
+                    'unverified' => $unverified, 'lastError' => null,
                 ]);
                 continue;
             }
 
             $out = [];
             $exitCode = 0;
+            $errorFile = $extraStatusFile . '.stderr-' . getmypid();
             @exec(
                 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
                 . ' timeout 20 /usr/bin/docker buildx imagetools inspect --raw '
-                . escapeshellarg($image) . ' 2>/dev/null',
+                . escapeshellarg($image) . ' 2> ' . escapeshellarg($errorFile),
                 $out,
                 $exitCode
             );
+            $error = trim((string) @file_get_contents($errorFile));
+            @unlink($errorFile);
             $raw = implode("\n", $out);
             $manifest = json_decode($raw, true);
             $succeeded = $exitCode === 0 && is_array($manifest) && $raw !== '';
+            $failure = $succeeded ? null : classifyImageUpdateFailure(
+                $exitCode, $error, $exitCode === 0 && (!is_array($manifest) || $raw === '')
+            );
             $remote = $succeeded ? 'sha256:' . hash('sha256', $raw) : $oldRemote;
             $extra[$image] = [
                 'local' => null,
@@ -173,13 +262,17 @@ function scanImageUpdates(
                 'checkedAt' => time(),
             ];
             if (!$succeeded) {
+                $extra[$image]['reason'] = $failure['reason'];
+                $extra[$image]['detail'] = $failure['detail'];
+                $unverified[] = ['image' => $image] + $failure;
                 $failed++;
             }
             $completed++;
             writeImageScanStatus($statusFile, [
                 'running' => true, 'startedAt' => $startedAt, 'finishedAt' => null,
                 'lastCheckedAt' => null, 'completed' => $completed, 'total' => $total,
-                'failed' => $failed, 'lastError' => null,
+                'failed' => $failed, 'localOnly' => $localOnly,
+                'unverified' => $unverified, 'lastError' => null,
             ]);
         }
         ksort($extra);
@@ -193,7 +286,8 @@ function scanImageUpdates(
         writeImageScanStatus($statusFile, [
             'running' => false, 'startedAt' => $startedAt, 'finishedAt' => $finishedAt,
             'lastCheckedAt' => $finishedAt, 'completed' => $completed, 'total' => $total,
-            'failed' => $failed, 'lastError' => null,
+            'failed' => $failed, 'localOnly' => $localOnly,
+            'unverified' => $unverified, 'lastError' => null,
         ]);
     } finally {
         @flock($lock, LOCK_UN);

@@ -2,6 +2,39 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.7.8] - 2026-12-15
+
+### Added
+
+- Expand forced Registry checks with per-image verification details, including local-only images, missing entries, timeouts, rate limits and authorization failures, with safely truncated raw errors
+- Expose scan issue metadata through the host update-status response while keeping existing clients compatible
+
+### Changed
+
+- Make native passive pages and logs manual-refresh after their first load: switching tabs or segments and returning to the foreground no longer refetch them
+- Keep only Dashboard live metrics on a visible, foreground 2-second loop; CPU temperature and full Dashboard summaries refresh on demand
+- Replace continuous VM performance sampling with an explicit two-frame performance snapshot; container and QEMU logs retain incremental cursors but fetch only on demand
+
+### Notes
+
+- No new Web features; publish coordinated Web/Docker/host plugin v1.7.8 and TestFlight 2.0.0 (208) builds
+
+## [TestFlight 2.0.0 (208)] - 2026-12-15
+
+### Added
+
+- Show per-image Registry verification results and failure reasons in the expanded native update-check panel
+
+### Changed
+
+- Remove lifecycle refreshes and the previous 60-second container refresh window; lists, notifications, details and logs reuse loaded data until the user refreshes or completes an operation
+- Keep Dashboard live CPU/GPU/memory/network metrics at 2 seconds, move CPU temperature to manual full refresh, and make VM performance an explicit manual snapshot
+- Preserve active-job progress polling, job reattachment without replay, incremental log cursors and playback reporting
+
+### Notes
+
+- All 1120 native XCTest cases pass; Chinese/English UI checks pass on iPhone 17 Pro Max and iPad mini
+
 ## [1.7.7] - 2026-12-15
 
 ### Added

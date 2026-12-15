@@ -26,7 +26,7 @@ detects the missing schema fields and degrades gracefully).
 
 | Free (works out of the box) | Pro (unlocked with a license key) |
 |------|------|
-| Full dashboard monitoring: CPU / memory / network / disks / array / parity-check progress / history charts / favorites, unRAID alert badge | Container & VM start/stop / restart / pause / resume operations, **VM enhanced details**¹ (static libvirt configuration, per-VM live CPU/memory/disk/network metrics, and QEMU/libvirt logs) |
+| Full dashboard monitoring: CPU / memory / network / disks / array / parity-check progress / history charts / favorites, unRAID alert badge | Container & VM start/stop / restart / pause / resume operations, **VM enhanced details**¹ (static libvirt configuration, per-VM on-demand CPU/memory/disk/network metrics, and QEMU/libvirt logs) |
 | Container & VM lists, container details (ports/mounts/network/disk usage), container logs, VM basic details | **Compose stack management** (list/logs/up/down/pull/rebuild/yaml editing)¹, **plugin management** (check/install/update/remove, native app)¹ |
 | Storage capacity &amp; usage bars, Shares file browsing / download / image preview, read-only disk &amp; pool browsing, host system logs (syslog) | **CPU temperature**¹ (reads /sys/class/hwmon directly, never spins up disks), Shares write operations (upload/mkdir/delete/rename/text editing) |
 | Global search, command palette, full configuration backup including media servers and credentials, single server, dark theme, PWA, Chinese/English interface with system-following or manual language selection (native) | **One-click container updates** (single/batch, same as webGui), **UPS monitoring** (charge/runtime/load), container batch operations, alert notifications (Webhook), disk cleanup |
@@ -244,9 +244,9 @@ existing installer. The installer downloads the remaining agent files, verifying
 um_install_dir="$(mktemp -d /tmp/unraid-mobile-install.XXXXXX)" \
   && mkdir -p "$um_install_dir/scripts" "$um_install_dir/compose-api" \
   && curl -fsSL -o "$um_install_dir/scripts/bootstrap-host.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.7/scripts/bootstrap-host.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.8/scripts/bootstrap-host.sh \
   && curl -fsSL -o "$um_install_dir/compose-api/install-compose-api.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.7/compose-api/install-compose-api.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.8/compose-api/install-compose-api.sh \
   && bash "$um_install_dir/scripts/bootstrap-host.sh"
 ```
 
@@ -293,11 +293,22 @@ The app, Web UI and native iOS source code are closed-source and maintained in a
 | List | ✅ | domains { name, uuid, state } |
 | Start/stop | ✅ | mutation |
 | Static configuration | ✅ (Pro) | libvirt XML via compose-api: vCPU/memory allocation/disks/network/passthrough/snapshots/firmware |
-| Live metrics / QEMU logs | ✅ (Pro) | libvirt domstats counters and QEMU/libvirt logs via compose-api; sampling only in the visible single-VM details view |
+| On-demand metrics / QEMU logs | ✅ (Pro) | libvirt domstats counters and QEMU/libvirt logs via compose-api; explicit two-frame sampling and incremental log refresh in the single-VM details view |
 
 ## Changelog
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
+
+### v1.7.8 (2026-12-15)
+
+- Add per-image Registry verification outcomes to forced update checks, including local-only, missing, timeout, rate-limit and authorization details
+- Make native passive pages and logs manual after first load; only visible Dashboard live metrics keep a 2-second loop, while VM performance becomes an explicit two-frame snapshot
+- No new Web features; coordinated with TestFlight 2.0.0 (208)
+
+### TestFlight 2.0.0 (208) (2026-12-15)
+
+- Show detailed per-image verification results in the expanded update-check panel without replaying active jobs
+- Remove lifecycle refresh triggers, retain incremental log cursors and manual refresh, and pass all 1120 native XCTest cases plus paired Chinese/English UI checks
 
 ### v1.7.7 (2026-12-15)
 
