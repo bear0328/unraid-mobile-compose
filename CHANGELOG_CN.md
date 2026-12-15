@@ -20,6 +20,16 @@
 
 - Web 不新增功能；发布 Web/Docker/宿主插件 v1.7.9 与 TestFlight 2.0.0(209) 配套版本
 
+## [1.7.11] - 2026-12-15
+
+### 新增
+
+- 出站代理未显式配置时自动回退复用 CA 商店的 `community.applications/proxy.cfg`，CA 开着代理即零配置生效，无需重复配置；优先级：自有 proxy 文件 > CA proxy.cfg > 直连
+
+### 说明
+
+- Web 不新增功能；仅 Web/Docker/宿主插件发布，无原生 App 变更
+
 ## [1.7.10] - 2026-12-15
 
 ### 新增

@@ -67,7 +67,8 @@ declare(strict_types=1);
  *   GET  ?action=latestversion[&force=1]    组件最新版本(宿主插件与 Docker 镜像同版本发布):
  *                                           只读公仓 master 插件清单,与 Unraid 插件管理器
  *                                           检查更新同源;/tmp 短缓存 600s,免费,不触发任何更新
- *   可选出站代理:/boot/config/plugins/unraid-mobile/proxy 写入一行 http(s)://host:port,
+ *   可选出站代理:/boot/config/plugins/unraid-mobile/proxy 写入一行 http(s)://host:port;
+ *               未配置时回退复用 CA 商店 community.applications/proxy.cfg,最后直连。
  *               仅作用于 latestversion / CA feed / hostupdate 下载(自有 GitHub 通道);
  *               不影响 License 中心、GraphQL、docker daemon 与 Unraid 官方 plugin CLI
  *   GET  ?action=externalprojects          非 compose.manager 的 Compose 项目与容器名
@@ -103,7 +104,7 @@ declare(strict_types=1);
  */
 
 // 与 package.json 同步；capabilities 报告当前执行的宿主后端版本,不能据此推断容器镜像版本。
-const APP_VERSION = '1.7.10';
+const APP_VERSION = '1.7.11';
 const PROJECTS_DIR = '/boot/config/plugins/compose.manager/projects';
 // 【续 49.2 2026-07-19】key 文件挪到 flash 盘统一路径 — 消灭最后一个 per-user 路径
 // (appdata 目录名因用户/容器名而异,/boot/config 全 unRAID 一致,api.php 由此零参数化)
@@ -167,8 +168,10 @@ const LATEST_VERSION_CACHE_TTL = 600;
 // 只作用于我们自己的 GitHub 通道(latestversion / CA feed / hostupdate 下载),
 // 不影响 License 中心(自有域名)、GraphQL、docker daemon 与 Unraid 官方 plugin CLI(不受本端控制)。
 const OUTBOUND_PROXY_FILE = '/boot/config/plugins/unraid-mobile/proxy';
+// 未显式配置时回退复用 CA 商店的代理设置(与 CA helpers.php 同一份 proxy.cfg),避免重复配置。
+const CA_OUTBOUND_PROXY_FILE = '/boot/config/plugins/community.applications/proxy.cfg';
 
-/** 读取并校验可选代理;空字符串=直连。仅允许 http(s)://host:port,拒绝用户信息/路径/任意字符。 */
+/** 显式 proxy 文件 > CA proxy.cfg > 直连。仅允许 http(s)://host[:port],拒绝用户信息/路径/任意字符。 */
 function outboundProxy(): string
 {
     static $cached = null;
@@ -178,6 +181,16 @@ function outboundProxy(): string
     $raw = trim((string) @file_get_contents(OUTBOUND_PROXY_FILE));
     if (preg_match('#^https?://[A-Za-z0-9._-]+:[0-9]{1,5}$#D', $raw)) {
         return $cached = $raw;
+    }
+    if (is_file(CA_OUTBOUND_PROXY_FILE)) {
+        $cfg = @parse_ini_file(CA_OUTBOUND_PROXY_FILE);
+        if (is_array($cfg)) {
+            $host = trim((string) ($cfg['proxy'] ?? ''));
+            $port = (int) ($cfg['port'] ?? 0);
+            if (preg_match('#^https?://[A-Za-z0-9._-]+$#D', $host) && $port > 0 && $port <= 65535) {
+                return $cached = $host . ':' . $port;
+            }
+        }
     }
     return $cached = '';
 }
