@@ -67,6 +67,9 @@ declare(strict_types=1);
  *   GET  ?action=latestversion[&force=1]    组件最新版本(宿主插件与 Docker 镜像同版本发布):
  *                                           只读公仓 master 插件清单,与 Unraid 插件管理器
  *                                           检查更新同源;/tmp 短缓存 600s,免费,不触发任何更新
+ *   可选出站代理:/boot/config/plugins/unraid-mobile/proxy 写入一行 http(s)://host:port,
+ *               仅作用于 latestversion / CA feed / hostupdate 下载(自有 GitHub 通道);
+ *               不影响 License 中心、GraphQL、docker daemon 与 Unraid 官方 plugin CLI
  *   GET  ?action=externalprojects          非 compose.manager 的 Compose 项目与容器名
  *   PUT  {action:externalupdate,name,expectedId,requestId}
  *                                         外部 Compose 项目异步 pull + 重建;路径只取实时容器标签
@@ -100,7 +103,7 @@ declare(strict_types=1);
  */
 
 // 与 package.json 同步；capabilities 报告当前执行的宿主后端版本,不能据此推断容器镜像版本。
-const APP_VERSION = '1.7.9';
+const APP_VERSION = '1.7.10';
 const PROJECTS_DIR = '/boot/config/plugins/compose.manager/projects';
 // 【续 49.2 2026-07-19】key 文件挪到 flash 盘统一路径 — 消灭最后一个 per-user 路径
 // (appdata 目录名因用户/容器名而异,/boot/config 全 unRAID 一致,api.php 由此零参数化)
@@ -160,6 +163,24 @@ const PLUGIN_INSTALLED_DIR = '/var/log/plugins';
 const LATEST_VERSION_MANIFEST_URL = HOST_UPDATE_REPO . '/master/unraid-mobile.plg';
 const LATEST_VERSION_CACHE_FILE = PLUGIN_WORK_DIR . '/latestversion.json';
 const LATEST_VERSION_CACHE_TTL = 600;
+// 可选出站代理:一行 http(s)://host:port 写入 /boot/config/plugins/unraid-mobile/proxy 即启用。
+// 只作用于我们自己的 GitHub 通道(latestversion / CA feed / hostupdate 下载),
+// 不影响 License 中心(自有域名)、GraphQL、docker daemon 与 Unraid 官方 plugin CLI(不受本端控制)。
+const OUTBOUND_PROXY_FILE = '/boot/config/plugins/unraid-mobile/proxy';
+
+/** 读取并校验可选代理;空字符串=直连。仅允许 http(s)://host:port,拒绝用户信息/路径/任意字符。 */
+function outboundProxy(): string
+{
+    static $cached = null;
+    if ($cached !== null) {
+        return $cached;
+    }
+    $raw = trim((string) @file_get_contents(OUTBOUND_PROXY_FILE));
+    if (preg_match('#^https?://[A-Za-z0-9._-]+:[0-9]{1,5}$#D', $raw)) {
+        return $cached = $raw;
+    }
+    return $cached = '';
+}
 // ---------- CA 应用商店(Community Applications feed)只读代理 ----------
 // 只读语义:拉官方 feed → 白名单归一化 → 本地缓存。不执行 feed 里的任何脚本,
 // 不安装任何应用(安装仍走 Unraid 官方 plugin CLI / Docker 官方路径,不在本端点内)。
@@ -2715,6 +2736,7 @@ function hostUpdateJobScript(array $job): string
         . 'targetVersion=' . escapeshellarg((string) $job['targetVersion']) . "\n"
         . 'createdAt=' . (int) $job['createdAt'] . "\n"
         . 'repoBase=' . escapeshellarg(HOST_UPDATE_REPO) . "\n"
+        . 'proxy=' . escapeshellarg(outboundProxy()) . "\n"
         . 'if [ "${1:-}" != "--start" ] || [ "${2:-}" != "$jobId" ]; then exit 64; fi' . "\n"
         . 'if [ "${3:-}" != "--grouped" ]; then exec /usr/bin/setsid /bin/sh "$0" --start "$jobId" --grouped; fi' . "\n"
         . 'cd ' . escapeshellarg(HOST_UPDATE_DIR) . ' || exit 1' . "\n"
@@ -2738,7 +2760,7 @@ function hostUpdateJobScript(array $job): string
         . 'echo "[$(date +%H:%M:%S)] 下载宿主后端 v$targetVersion 固定发布包"' . "\n"
         . 'if [ "$ec" -eq 0 ]; then' . "\n"
         . '  for f in $files; do' . "\n"
-        . '    echo "下载 $f"; curl -fsSL --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 180 "$base/$f" -o "$stage/$f" || { ec=$?; break; }' . "\n"
+        . '    echo "下载 $f"; curl ${proxy:+--proxy "$proxy"} -fsSL --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 180 "$base/$f" -o "$stage/$f" || { ec=$?; break; }' . "\n"
         . '  done' . "\n"
         . 'fi' . "\n"
         . 'if [ "$ec" -eq 0 ]; then' . "\n"
@@ -4612,7 +4634,7 @@ function caAppsCurlGet(
     }
     $body = '';
     $overflow = false;
-    curl_setopt_array($ch, [
+    $options = [
         CURLOPT_URL => $url,
         CURLOPT_RETURNTRANSFER => false,
         CURLOPT_FOLLOWLOCATION => true,
@@ -4635,7 +4657,12 @@ function caAppsCurlGet(
             }
             return strlen($chunk);
         },
-    ]);
+    ];
+    $proxy = outboundProxy();
+    if ($proxy !== '') {
+        $options[CURLOPT_PROXY] = $proxy;
+    }
+    curl_setopt_array($ch, $options);
     if (defined('CURLOPT_PROTOCOLS_STR')) {
         curl_setopt($ch, constant('CURLOPT_PROTOCOLS_STR'), 'http,https');
     } elseif (defined('CURLOPT_PROTOCOLS')) {
@@ -4663,12 +4690,19 @@ function caAppsStreamGet(
     int $totalTimeout = CA_APPS_TOTAL_TIMEOUT_SEC,
     int $maxBytes = CA_APPS_MAX_BYTES
 ): array {
+    $httpOptions = [
+        'timeout' => $totalTimeout,
+        'ignore_errors' => true,
+        'header' => "Accept: application/json\r\nUser-Agent: unraid-mobile/compose-api\r\n",
+    ];
+    $proxy = outboundProxy();
+    if ($proxy !== '') {
+        // 流式回退的代理形式为 tcp://host:port;https 站点经 CONNECT 隧道,证书校验不变。
+        $httpOptions['proxy'] = preg_replace('#^https?://#', 'tcp://', $proxy);
+        $httpOptions['request_fulluri'] = true;
+    }
     $context = stream_context_create([
-        'http' => [
-            'timeout' => $totalTimeout,
-            'ignore_errors' => true,
-            'header' => "Accept: application/json\r\nUser-Agent: unraid-mobile/compose-api\r\n",
-        ],
+        'http' => $httpOptions,
         'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
     ]);
     $fh = @fopen($url, 'rb', false, $context);

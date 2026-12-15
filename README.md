@@ -244,9 +244,9 @@ existing installer. The installer downloads the remaining agent files, verifying
 um_install_dir="$(mktemp -d /tmp/unraid-mobile-install.XXXXXX)" \
   && mkdir -p "$um_install_dir/scripts" "$um_install_dir/compose-api" \
   && curl -fsSL -o "$um_install_dir/scripts/bootstrap-host.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.9/scripts/bootstrap-host.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.10/scripts/bootstrap-host.sh \
   && curl -fsSL -o "$um_install_dir/compose-api/install-compose-api.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.9/compose-api/install-compose-api.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.10/compose-api/install-compose-api.sh \
   && bash "$um_install_dir/scripts/bootstrap-host.sh"
 ```
 
@@ -306,6 +306,11 @@ Full history in [CHANGELOG.md](CHANGELOG.md).
 ### TestFlight 2.0.0 (211) (2026-12-15)
 
 - Fix the Update Host Plugin button doing nothing: stacked confirmation alerts meant only the Docker alert worked; they now share a single alert
+
+### v1.7.10 (2026-12-15)
+
+- Optional outbound proxy for our own GitHub channels: one `http(s)://host:port` line in `/boot/config/plugins/unraid-mobile/proxy`, covering latest-version checks, the CA feed and legacy host-update downloads
+- Web/Docker/host plugin release only; no native app changes
 
 ### v1.7.9 (2026-12-15)
 

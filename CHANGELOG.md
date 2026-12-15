@@ -20,6 +20,28 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 - No new Web features; publish coordinated Web/Docker/host plugin v1.7.9 and TestFlight 2.0.0 (209) builds
 
+## [1.7.10] - 2026-12-15
+
+### Added
+
+- Optional outbound proxy for our own GitHub channels: write one `http(s)://host:port` line into `/boot/config/plugins/unraid-mobile/proxy` to enable it for latestversion checks, the CA feed and legacy host-update downloads. It does not affect the license center, GraphQL, the docker daemon or the official Unraid plugin manager (which has no proxy support; retry on failure)
+
+### Notes
+
+- No new Web features and no native app changes; Web/Docker/host plugin release only
+
+## [TestFlight 2.0.0 (211)] - 2026-12-15
+
+### Fixed
+
+- Fix the Update Host Plugin button doing nothing: three confirmation alerts on one Form meant only the last-registered alert (Docker) worked reliably, swallowing the plugin and legacy-sync confirmations; they now share a single alert dispatched by type
+
+## [TestFlight 2.0.0 (210)] - 2026-12-15
+
+### Fixed
+
+- The component-versions page now loads on its own: loading previously depended on the settings root task, which could be cancelled when pushing the page and leave it stuck on "Checking…". The page now loads automatically and retries after cancellation, without duplicating completed root loads
+
 ## [TestFlight 2.0.0 (209)] - 2026-12-15
 
 ### Added
