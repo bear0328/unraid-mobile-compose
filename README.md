@@ -244,9 +244,9 @@ existing installer. The installer downloads the remaining agent files, verifying
 um_install_dir="$(mktemp -d /tmp/unraid-mobile-install.XXXXXX)" \
   && mkdir -p "$um_install_dir/scripts" "$um_install_dir/compose-api" \
   && curl -fsSL -o "$um_install_dir/scripts/bootstrap-host.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.8/scripts/bootstrap-host.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.9/scripts/bootstrap-host.sh \
   && curl -fsSL -o "$um_install_dir/compose-api/install-compose-api.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.8/compose-api/install-compose-api.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.9/compose-api/install-compose-api.sh \
   && bash "$um_install_dir/scripts/bootstrap-host.sh"
 ```
 
@@ -298,6 +298,17 @@ The app, Web UI and native iOS source code are closed-source and maintained in a
 ## Changelog
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
+
+### v1.7.9 (2026-12-15)
+
+- Show current and latest release versions for the host plugin and Docker image; the host reads the public plugin manifest, the same source as Unraid Plugin Manager
+- Update both in place (Pro): plugin updates use the official mechanism without rebuilding the container, and Docker rebuilds keep running on the server with progress resuming on return
+- No new Web features; coordinated with TestFlight 2.0.0 (209)
+
+### TestFlight 2.0.0 (209) (2026-12-15)
+
+- Update the host plugin and Docker image in place from the component-versions screen, with current and latest release versions
+- All 1124 native XCTest cases pass; latest-version endpoint, caching and authentication verified on the dev host
 
 ### v1.7.8 (2026-12-15)
 

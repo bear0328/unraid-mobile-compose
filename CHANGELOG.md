@@ -2,6 +2,30 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.7.9] - 2026-12-15
+
+### Added
+
+- Show current and latest release versions for the host plugin and Docker image in Versions & Updates; the host reads the public plugin manifest read-only, the same source Unraid Plugin Manager checks, with a 10-minute cache
+- Update the host plugin in place (Pro) through the official Unraid plugin mechanism without rebuilding the Docker container, preserving the API key and configuration
+- Update the Docker image in place (Pro) by pulling the latest image and rebuilding the container; the server task continues during the rebuild, progress resumes when you return, and the new version is verified automatically
+
+### Changed
+
+- The web UI is no longer listed as a separate update component and ships with the Docker image; app updates come from TestFlight / App Store
+- Development deployments (dev) are excluded from release update checks and in-place updates
+- Legacy host backends keep the pinned-version sync and manual upgrade guide, and fall back to previous behavior when the latest-version endpoint is unavailable
+
+### Notes
+
+- No new Web features; publish coordinated Web/Docker/host plugin v1.7.9 and TestFlight 2.0.0 (209) builds
+
+## [TestFlight 2.0.0 (209)] - 2026-12-15
+
+### Added
+
+- Update the host plugin and Docker image in place from the component-versions screen, with current and latest release versions
+
 ## [1.7.8] - 2026-12-15
 
 ### Added

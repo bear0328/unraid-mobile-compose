@@ -64,6 +64,9 @@ declare(strict_types=1);
  *   PUT  {action:hostupdate,targetVersion,requestId}
  *                                         固定官方 tag 的宿主后端异步同步;全量校验、保留凭据、失败回滚
  *   GET  ?action=hostupdatelog&requestId=X  宿主同步任务状态/日志;支持幂等恢复与 409 附着
+ *   GET  ?action=latestversion[&force=1]    组件最新版本(宿主插件与 Docker 镜像同版本发布):
+ *                                           只读公仓 master 插件清单,与 Unraid 插件管理器
+ *                                           检查更新同源;/tmp 短缓存 600s,免费,不触发任何更新
  *   GET  ?action=externalprojects          非 compose.manager 的 Compose 项目与容器名
  *   PUT  {action:externalupdate,name,expectedId,requestId}
  *                                         外部 Compose 项目异步 pull + 重建;路径只取实时容器标签
@@ -97,7 +100,7 @@ declare(strict_types=1);
  */
 
 // 与 package.json 同步；capabilities 报告当前执行的宿主后端版本,不能据此推断容器镜像版本。
-const APP_VERSION = '1.7.8';
+const APP_VERSION = '1.7.9';
 const PROJECTS_DIR = '/boot/config/plugins/compose.manager/projects';
 // 【续 49.2 2026-07-19】key 文件挪到 flash 盘统一路径 — 消灭最后一个 per-user 路径
 // (appdata 目录名因用户/容器名而异,/boot/config 全 unRAID 一致,api.php 由此零参数化)
@@ -152,6 +155,11 @@ const TEMPLATE_USER_DIR = '/boot/config/plugins/dockerMan/templates-user';
 const PLUGIN_WORK_DIR = '/tmp/unraid-mobile-plugins';
 const PLUGIN_WORKER = '/usr/local/emhttp/plugins/unraid-mobile/plugin-worker.php';
 const PLUGIN_INSTALLED_DIR = '/var/log/plugins';
+// 组件最新版本(宿主插件 + Docker 镜像同版本发布):宿主代理只读公仓 master 插件清单,
+// 与 Unraid 插件管理器更新检查同源;App 不直连 GitHub。tmpfs 短缓存,重启自清零。
+const LATEST_VERSION_MANIFEST_URL = HOST_UPDATE_REPO . '/master/unraid-mobile.plg';
+const LATEST_VERSION_CACHE_FILE = PLUGIN_WORK_DIR . '/latestversion.json';
+const LATEST_VERSION_CACHE_TTL = 600;
 // ---------- CA 应用商店(Community Applications feed)只读代理 ----------
 // 只读语义:拉官方 feed → 白名单归一化 → 本地缓存。不执行 feed 里的任何脚本,
 // 不安装任何应用(安装仍走 Unraid 官方 plugin CLI / Docker 官方路径,不在本端点内)。
@@ -6233,6 +6241,33 @@ if ($method === 'GET') {
 
     if ($action === 'externalupdatelog') {
         ok(externalUpdateLog($_GET['requestId'] ?? null, $_GET['name'] ?? null, $_GET['project'] ?? null));
+    }
+
+    // 组件最新版本:免费只读,缓存命中直接返回;拉取/解析失败仅本次 502,不影响其他接口。
+    if ($action === 'latestversion') {
+        $force = ($_GET['force'] ?? null) === '1';
+        $now = time();
+        if (!$force && is_file(LATEST_VERSION_CACHE_FILE)) {
+            $cached = json_decode((string) @file_get_contents(LATEST_VERSION_CACHE_FILE), true);
+            if (is_array($cached) && is_string($cached['latest'] ?? null)
+                && preg_match('/^\d+\.\d+\.\d+$/D', $cached['latest'])
+                && $now - (int) ($cached['checkedAt'] ?? 0) < LATEST_VERSION_CACHE_TTL) {
+                ok(['latest' => $cached['latest'], 'checkedAt' => (int) $cached['checkedAt'], 'cached' => true]);
+            }
+        }
+        $resp = caAppsHttpGet(LATEST_VERSION_MANIFEST_URL, 5, 10, 65536);
+        if (!($resp['ok'] ?? false)) {
+            fail(502, '无法获取最新版本: ' . (string) ($resp['error'] ?? '网络错误'));
+        }
+        if (!preg_match('/<!ENTITY\s+version\s+"(\d+\.\d+\.\d+)"/', (string) $resp['body'], $m)) {
+            fail(502, '最新版本清单格式无效');
+        }
+        $payload = ['latest' => $m[1], 'checkedAt' => $now];
+        if (!is_dir(PLUGIN_WORK_DIR)) {
+            @mkdir(PLUGIN_WORK_DIR, 0755, true);
+        }
+        @file_put_contents(LATEST_VERSION_CACHE_FILE, json_encode($payload), LOCK_EX);
+        ok($payload + ['cached' => false]);
     }
 
     if ($action === 'hostupdatelog') {
