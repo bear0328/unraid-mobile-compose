@@ -299,6 +299,10 @@ The app, Web UI and native iOS source code are closed-source and maintained in a
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (210) (2026-12-15)
+
+- Fix the component-versions page getting stuck on "Checking…": the page now loads on its own and retries after cancellation
+
 ### v1.7.9 (2026-12-15)
 
 - Show current and latest release versions for the host plugin and Docker image; the host reads the public plugin manifest, the same source as Unraid Plugin Manager
