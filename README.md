@@ -174,7 +174,7 @@ Pro host features are provided by an independent **Unraid Mobile plugin**. The D
    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/unraid-mobile.plg
    ```
 
-3. Open **Settings → Unraid Mobile**, enter the Unraid API key and local GraphQL URL, then select **Validate and save**. Only a SHA-256 hash is stored, never the plaintext key.
+3. Open **Settings → Unraid Mobile**, and generate a key under Unraid **Settings → API Keys**. The local GraphQL URL defaults to `http://127.0.0.1/graphql`; include a custom WebGUI port, for example `http://127.0.0.1:8001/graphql`. Select **Validate and save** to persist the URL and only a SHA-256 hash of the key, never the plaintext key.
 4. In the native app, open **Settings → Component versions & updates** to check the real App, host plugin and Docker/Web versions independently.
 
 The plugin downloads an immutable GitHub Release archive and verifies SHA-256. Runtime files live under `/usr/local/emhttp/plugins/unraid-mobile/`; configuration lives under `/boot/config/plugins/unraid-mobile/`. **It does not add or modify a `/boot/config/go` startup hook.**
@@ -244,9 +244,9 @@ existing installer. The installer downloads the remaining agent files, verifying
 um_install_dir="$(mktemp -d /tmp/unraid-mobile-install.XXXXXX)" \
   && mkdir -p "$um_install_dir/scripts" "$um_install_dir/compose-api" \
   && curl -fsSL -o "$um_install_dir/scripts/bootstrap-host.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.13/scripts/bootstrap-host.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.14/scripts/bootstrap-host.sh \
   && curl -fsSL -o "$um_install_dir/compose-api/install-compose-api.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.13/compose-api/install-compose-api.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.14/compose-api/install-compose-api.sh \
   && bash "$um_install_dir/scripts/bootstrap-host.sh"
 ```
 
@@ -306,6 +306,12 @@ Full history in [CHANGELOG.md](CHANGELOG.md).
 ### TestFlight 2.0.0 (211) (2026-12-15)
 
 - Fix the Update Host Plugin button doing nothing: stacked confirmation alerts meant only the Docker alert worked; they now share a single alert
+
+### v1.7.14 (2026-12-15)
+
+- Add API-key location and full local GraphQL URL/custom-port examples to the host plugin settings
+- Persist and redisplay the validated GraphQL URL instead of resetting it to the default when reopening settings; the API key remains SHA-256-only
+- Web/Docker/host plugin release only; no native app changes
 
 ### v1.7.13 (2026-12-15)
 

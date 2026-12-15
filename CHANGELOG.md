@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.7.14] - 2026-12-15
+
+### Fixed
+
+- Add API-key location and full local GraphQL URL/custom-port examples to the host plugin settings
+- Persist the validated GraphQL URL alongside the API-key hash and redisplay it when settings reopen; never store or redisplay the plaintext key
+
 ## [1.7.9] - 2026-12-15
 
 ### Added

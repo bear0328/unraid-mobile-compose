@@ -157,7 +157,7 @@ Pro 宿主功能由独立的 **Unraid Mobile 插件**提供。Docker 容器继�
    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/unraid-mobile.plg
    ```
 
-3. 打开「设置 → Unraid Mobile」，填写 Unraid API Key 和本机 GraphQL 地址，点击“验证并保存”。插件只保存 API Key 的 SHA-256 哈希，不保存明文。
+3. 打开「设置 → Unraid Mobile」，在 Unraid「设置 → API Keys」生成并填写 API Key。本机 GraphQL 地址默认为 `http://127.0.0.1/graphql`；WebGUI 使用自定义端口时必须带上端口，例如 `http://127.0.0.1:8001/graphql`。点击“验证并保存”后会保存 GraphQL 地址和 API Key 的 SHA-256 哈希，不保存明文 Key。
 4. 回到 App，在「设置 → 组件版本与更新」分别核对 App、宿主插件和 Docker/Web 的真实版本。
 
 插件通过固定 GitHub Release 下载版本包并校验 SHA-256。程序安装到 `/usr/local/emhttp/plugins/unraid-mobile/`，配置保存在 `/boot/config/plugins/unraid-mobile/`。**不会新增或修改 `/boot/config/go` 启动钩子。**
@@ -213,6 +213,12 @@ App、Web 界面和原生 iOS 的完整可构建源码闭源，保存在私有�
 ### TestFlight 2.0.0(211)(2026-12-15)
 
 - 修复「更新宿主插件」按钮点击无反应：多个确认弹窗并置时只有 Docker 的生效，合并为单一确认弹窗
+
+### v1.7.14(2026-12-15)
+
+- 宿主插件设置页补充 API Key 获取位置，以及 GraphQL 完整地址和自定义端口示例
+- 修复 GraphQL 地址只用于当次验证、重新打开恢复默认的问题；验证成功后持久化并回显，API Key 仍只保存 SHA-256 哈希
+- 仅 Web/Docker/宿主插件发布，无原生 App 变更
 
 ### v1.7.13(2026-12-15)
 
