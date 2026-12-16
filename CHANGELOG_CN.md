@@ -2,6 +2,13 @@
 
 本文件记录项目的所有重要变更,格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [TestFlight 2.0.0(213)] - 2026-12-16
+
+### 修复
+
+- 组件版本页分别显示宿主插件与 Docker 镜像的最新版本：宿主插件使用 `pluginLatest` CalVer，Docker 保持 `latest`；旧后端缺少字段时仍兼容回退
+- 插件采用独立 CalVer 后，已安装插件且组件均为最新时显示「组件均为最新版本」，不再把插件版本与 App 的 Docker 验证版本比较并误报「宿主版本高于 App 验证版本」
+
 ## [2026.12.16.1] - 2026-12-16
 
 ### 修复

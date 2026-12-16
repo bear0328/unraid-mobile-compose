@@ -299,6 +299,11 @@ The app, Web UI and native iOS source code are closed-source and maintained in a
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
 
+### TestFlight 2.0.0 (213) (2026-12-16)
+
+- Show the host plugin's independent `pluginLatest` CalVer separately from Docker's `latest`, fixing the plugin's latest version being shown as 1.7.14; keep a legacy fallback
+- Stop comparing independent plugin versions with the app's verified Docker version; show "All components are up to date" when both are current
+
 ### TestFlight 2.0.0 (210) (2026-12-15)
 
 - Fix the component-versions page getting stuck on "Checking…": the page now loads on its own and retries after cancellation

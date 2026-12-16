@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (213)] - 2026-12-16
+
+### Fixed
+
+- Show independent latest versions for the host plugin and Docker image: the plugin consumes `pluginLatest` CalVer while Docker keeps `latest`, with a legacy fallback when the backend lacks the new field
+- With independent plugin CalVer, show "All components are up to date" instead of comparing the plugin version to the app's verified Docker version and falsely reporting a newer host version
+
 ## [2026.12.16.1] - 2026-12-16
 
 ### Fixed
