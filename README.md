@@ -244,9 +244,9 @@ existing installer. The installer downloads the remaining agent files, verifying
 um_install_dir="$(mktemp -d /tmp/unraid-mobile-install.XXXXXX)" \
   && mkdir -p "$um_install_dir/scripts" "$um_install_dir/compose-api" \
   && curl -fsSL -o "$um_install_dir/scripts/bootstrap-host.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.14/scripts/bootstrap-host.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v2026.12.16.1/scripts/bootstrap-host.sh \
   && curl -fsSL -o "$um_install_dir/compose-api/install-compose-api.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v1.7.14/compose-api/install-compose-api.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v2026.12.16.1/compose-api/install-compose-api.sh \
   && bash "$um_install_dir/scripts/bootstrap-host.sh"
 ```
 
@@ -306,6 +306,12 @@ Full history in [CHANGELOG.md](CHANGELOG.md).
 ### TestFlight 2.0.0 (211) (2026-12-15)
 
 - Fix the Update Host Plugin button doing nothing: stacked confirmation alerts meant only the Docker alert worked; they now share a single alert
+
+### v2026.12.16.1 (2026-12-16)
+
+- Switch the host plugin to independent `YYYY.MM.DD.N` CalVer, fixing Unraid rejecting upgrades when a legacy date-based version sorts above 1.x
+- Fully separate plugin and Docker/Web versions; report the real plugin version and add `pluginLatest`, while legacy `latest` retains Docker semantics to avoid false update notices in existing apps
+- Host plugin release only; Docker/Web remain v1.7.14, no native app changes and no new image push
 
 ### v1.7.14 (2026-12-15)
 

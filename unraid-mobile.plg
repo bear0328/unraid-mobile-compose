@@ -2,15 +2,15 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name "unraid-mobile">
 <!ENTITY author "bear0328">
-<!ENTITY version "1.7.14">
+<!ENTITY version "2026.12.16.1">
 <!ENTITY launch "Settings/UnraidMobile">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/unraid-mobile.plg">
 <!ENTITY pluginLOC "/boot/config/plugins/&name;">
 <!ENTITY emhttpPATH "/usr/local/emhttp/plugins">
 <!ENTITY emhttpLOC "&emhttpPATH;/&name;">
 <!ENTITY packagefile "&name;-&version;.tar.gz">
-<!ENTITY packageURL "https://github.com/bear0328/unraid-mobile-compose/releases/download/v1.7.14/unraid-mobile-1.7.14.tar.gz">
-<!ENTITY packageSHA256 "b37ca838356828cc6e6f5c7bc445132407de99dfa612c667c11f5f7f0601f36d">
+<!ENTITY packageURL "https://github.com/bear0328/unraid-mobile-compose/releases/download/v2026.12.16.1/unraid-mobile-2026.12.16.1.tar.gz">
+<!ENTITY packageSHA256 "44f75659f8ac8a92084aa4e37414ebd7840bce1e41044f3d817e754f46767a81">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;"
         pluginURL="&pluginURL;" icon="mobile-screen" min="7.2.0"
@@ -18,6 +18,8 @@
         readme="https://github.com/bear0328/unraid-mobile-compose#readme">
 <CHANGES>
 ###&version;
+- Switch the host plugin to independent YYYY.MM.DD.N CalVer so upgrades from legacy date versions and all 1.x releases are recognized correctly.
+- Report the real installed plugin version separately from the Docker/Web companion version; preserve the legacy Docker latest-version field for existing apps.
 - Fresh installations automatically prepare the Docker template, default directories and application container.
 - Existing Docker/Compose deployments and user templates remain external and are never adopted or rebuilt.
 - Preserve existing credentials, licenses, icons, index settings and Compose projects.

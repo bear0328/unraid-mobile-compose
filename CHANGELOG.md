@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2026.12.16.1] - 2026-12-16
+
+### Fixed
+
+- Switch the host plugin to independent `YYYY.MM.DD.N` CalVer so it upgrades cleanly over legacy date-based and 1.x versions instead of being rejected as older by Unraid
+- Read the plugin version from `plugin/VERSION` throughout builds and releases while Docker/Web retain package.json SemVer, preventing either release channel from overwriting the other
+- Report the actual package version in `capabilities`; add `pluginLatest` to `latestversion` while retaining `latest` as the Docker version for existing apps, preventing false Docker update notices
+- Add a host-plugin-only release path that neither rebuilds/pushes Docker images nor connects to real dev/prod hosts
+
 ## [1.7.14] - 2026-12-15
 
 ### Fixed

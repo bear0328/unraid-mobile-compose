@@ -2,6 +2,15 @@
 
 本文件记录项目的所有重要变更,格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [2026.12.16.1] - 2026-12-16
+
+### 修复
+
+- 宿主插件改用独立的 `YYYY.MM.DD.N` CalVer，新版本可正确覆盖历史日期版本及 1.x 版本，避免 Unraid 因旧版本号更大而不提示或拒绝升级
+- 插件构建、正式发布与公仓同步从 `plugin/VERSION` 读取版本，Docker/Web 继续使用 package.json 的 SemVer，两者不再互相覆盖
+- `capabilities` 返回插件包真实版本；`latestversion` 新增独立 `pluginLatest`，原 `latest` 保留 Docker 语义以兼容现有 App，避免误报 Docker 更新
+- 新增宿主插件独立发布脚本，不重新构建或推送 Docker 镜像，不连接真实 dev/prod 宿主
+
 ## [1.7.14] - 2026-12-15
 
 ### 修复

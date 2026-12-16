@@ -64,9 +64,9 @@ declare(strict_types=1);
  *   PUT  {action:hostupdate,targetVersion,requestId}
  *                                         固定官方 tag 的宿主后端异步同步;全量校验、保留凭据、失败回滚
  *   GET  ?action=hostupdatelog&requestId=X  宿主同步任务状态/日志;支持幂等恢复与 409 附着
- *   GET  ?action=latestversion[&force=1]    组件最新版本(宿主插件与 Docker 镜像同版本发布):
- *                                           只读公仓 master 插件清单,与 Unraid 插件管理器
- *                                           检查更新同源;/tmp 短缓存 600s,免费,不触发任何更新
+ *   GET  ?action=latestversion[&force=1]    组件最新版本:latest 保留 Docker 兼容旧 App,
+ *                                           pluginLatest 独立返回宿主插件 CalVer；只读公仓
+ *                                           master 插件清单,与 Unraid 插件管理器检查更新同源；/tmp 短缓存 600s,免费,不触发任何更新
  *   可选出站代理:优先读 Unraid Outgoing Proxy Manager 注入的 http_proxy 环境变量;
  *               其次 /boot/config/plugins/unraid-mobile/proxy 一行 http(s)://host:port;
  *               再次 CA 商店 community.applications/proxy.cfg,最后直连。
@@ -160,8 +160,8 @@ const TEMPLATE_USER_DIR = '/boot/config/plugins/dockerMan/templates-user';
 const PLUGIN_WORK_DIR = '/tmp/unraid-mobile-plugins';
 const PLUGIN_WORKER = '/usr/local/emhttp/plugins/unraid-mobile/plugin-worker.php';
 const PLUGIN_INSTALLED_DIR = '/var/log/plugins';
-// 组件最新版本(宿主插件 + Docker 镜像同版本发布):宿主代理只读公仓 master 插件清单,
-// 与 Unraid 插件管理器更新检查同源;App 不直连 GitHub。tmpfs 短缓存,重启自清零。
+// 最新宿主插件版本由公仓清单提供；latest 仍返回 APP_VERSION 供旧 App 判断 Docker，
+// pluginLatest 独立返回 CalVer，避免两套版本号互相冒充。App 不直连 GitHub。
 const LATEST_VERSION_MANIFEST_URL = HOST_UPDATE_REPO . '/master/unraid-mobile.plg';
 const LATEST_VERSION_CACHE_FILE = PLUGIN_WORK_DIR . '/latestversion.json';
 const LATEST_VERSION_CACHE_TTL = 600;
@@ -6060,6 +6060,13 @@ function runServerPower(array $body): void
  * 宿主能力自检:只读、不执行外部命令(docker/emcmd 只查文件存在性)、不联网。
  * 插件版本与 Docker/Web 版本彼此独立；插件升级由 Unraid 官方插件管理器执行。
  */
+function installedPluginVersion(): string
+{
+    $metadata = readJsonFile(__DIR__ . '/version.json');
+    $version = trim((string) ($metadata['version'] ?? ''));
+    return preg_match('/^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$/D', $version) ? $version : APP_VERSION;
+}
+
 function readCapabilities(): array
 {
     $unraidVersion = '';
@@ -6078,7 +6085,7 @@ function readCapabilities(): array
 
     return [
         'appVersion' => APP_VERSION,
-        'pluginVersion' => APP_VERSION,
+        'pluginVersion' => installedPluginVersion(),
         'installationKind' => 'plugin',
         'hostUpdateSupported' => false,
         'pluginUpdateSupported' => true,
@@ -6301,25 +6308,29 @@ if ($method === 'GET') {
     }
 
     // 组件最新版本:免费只读,缓存命中直接返回;拉取/解析失败仅本次 502,不影响其他接口。
+    // latest 保留 Docker 语义兼容旧 App；pluginLatest 使用清单中的独立插件 CalVer。
     if ($action === 'latestversion') {
         $force = ($_GET['force'] ?? null) === '1';
         $now = time();
         if (!$force && is_file(LATEST_VERSION_CACHE_FILE)) {
             $cached = json_decode((string) @file_get_contents(LATEST_VERSION_CACHE_FILE), true);
             if (is_array($cached) && is_string($cached['latest'] ?? null)
+                && is_string($cached['pluginLatest'] ?? null)
                 && preg_match('/^\d+\.\d+\.\d+$/D', $cached['latest'])
+                && preg_match('/^\d+(?:\.\d+){2,3}$/D', $cached['pluginLatest'])
                 && $now - (int) ($cached['checkedAt'] ?? 0) < LATEST_VERSION_CACHE_TTL) {
-                ok(['latest' => $cached['latest'], 'checkedAt' => (int) $cached['checkedAt'], 'cached' => true]);
+                ok(['latest' => $cached['latest'], 'pluginLatest' => $cached['pluginLatest'],
+                    'checkedAt' => (int) $cached['checkedAt'], 'cached' => true]);
             }
         }
         $resp = caAppsHttpGet(LATEST_VERSION_MANIFEST_URL, 5, 10, 65536);
         if (!($resp['ok'] ?? false)) {
             fail(502, '无法获取最新版本: ' . (string) ($resp['error'] ?? '网络错误'));
         }
-        if (!preg_match('/<!ENTITY\s+version\s+"(\d+\.\d+\.\d+)"/', (string) $resp['body'], $m)) {
+        if (!preg_match('/<!ENTITY\s+version\s+"(\d+(?:\.\d+){2,3})"/', (string) $resp['body'], $m)) {
             fail(502, '最新版本清单格式无效');
         }
-        $payload = ['latest' => $m[1], 'checkedAt' => $now];
+        $payload = ['latest' => APP_VERSION, 'pluginLatest' => $m[1], 'checkedAt' => $now];
         if (!is_dir(PLUGIN_WORK_DIR)) {
             @mkdir(PLUGIN_WORK_DIR, 0755, true);
         }
