@@ -206,6 +206,11 @@ App、Web 界面和原生 iOS 的完整可构建源码闭源，保存在私有�
 
 完整历史见 [CHANGELOG_CN.md](CHANGELOG_CN.md)。
 
+### v2026.12.18.1(2026-12-18)
+
+- Docker 与公开 PNG 图标改用最新原生 App 图标源，插件列表、宿主设置页及 dev 部署统一使用插件包内同一 PNG
+- 仅宿主插件图标发布；Docker/Web 保持 v1.7.14，原生 App 不变，不触发镜像构建或真实宿主部署
+
 ### TestFlight 2.0.0(213)(2026-12-16)
 
 - 组件版本页分别读取宿主插件 `pluginLatest` CalVer 与 Docker `latest`，修复插件最新版本误显示为 1.7.14；兼容旧后端回退

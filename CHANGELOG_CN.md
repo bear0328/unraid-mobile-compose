@@ -2,6 +2,14 @@
 
 本文件记录项目的所有重要变更,格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [2026.12.18.1] - 2026-12-18
+
+### 变更
+
+- Docker 模板与公开 PNG 图标改用最新原生 App 的 1024px 图标源重新生成
+- 插件包新增 `unraid-mobile.png`，插件列表与宿主设置页不再使用系统通用 `mobile-screen`；dev 部署同步使用包内图标
+- 仅宿主插件图标发布：Docker/Web 保持 v1.7.14，原生 App 不变，不重建镜像、不部署真实宿主
+
 ## [TestFlight 2.0.0(213)] - 2026-12-16
 
 ### 修复

@@ -244,9 +244,9 @@ existing installer. The installer downloads the remaining agent files, verifying
 um_install_dir="$(mktemp -d /tmp/unraid-mobile-install.XXXXXX)" \
   && mkdir -p "$um_install_dir/scripts" "$um_install_dir/compose-api" \
   && curl -fsSL -o "$um_install_dir/scripts/bootstrap-host.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v2026.12.16.1/scripts/bootstrap-host.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v2026.12.18.1/scripts/bootstrap-host.sh \
   && curl -fsSL -o "$um_install_dir/compose-api/install-compose-api.sh" \
-    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v2026.12.16.1/compose-api/install-compose-api.sh \
+    https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/v2026.12.18.1/compose-api/install-compose-api.sh \
   && bash "$um_install_dir/scripts/bootstrap-host.sh"
 ```
 
@@ -298,6 +298,11 @@ The app, Web UI and native iOS source code are closed-source and maintained in a
 ## Changelog
 
 Full history in [CHANGELOG.md](CHANGELOG.md).
+
+### v2026.12.18.1 (2026-12-18)
+
+- Update Docker and public PNG artwork from the latest native app icon; package the same PNG for the Plugins list, host settings and dev deployments
+- Host plugin icon release only; Docker/Web remain v1.7.14, the native app is unchanged, and no image or real-host deployment is triggered
 
 ### TestFlight 2.0.0 (213) (2026-12-16)
 

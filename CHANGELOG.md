@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2026.12.18.1] - 2026-12-18
+
+### Changed
+
+- Update the Docker template and public PNG artwork from the latest 1024px native app icon
+- Package `unraid-mobile.png` for the Plugins list and host settings page instead of the generic `mobile-screen` symbol; use the same packaged artwork for dev deployments
+- Icon-only host plugin release: Docker/Web remain v1.7.14 and the native app is unchanged; no image rebuild or real-host deployment
+
 ## [TestFlight 2.0.0 (213)] - 2026-12-16
 
 ### Fixed
