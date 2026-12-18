@@ -136,7 +136,7 @@ Unassigned Devices can use `/mnt/disks`, and remote SMB/NFS mounts can use `/mnt
 
 - The Web API key is stored in the current browser, and native app credentials are stored on the device. They are not distributed as Compose secrets.
 - The host plugin stores only the API key's SHA-256 hash.
-- Configuration backups may contain sensitive information such as media-server credentials. Keep backup files secure.
+- New server configuration backups use PBKDF2 + AES-256-GCM encryption. The recovery passphrase stays only on the device and is never included in the backup. Legacy v1 plaintext backups remain restorable and migrate after the next successful backup.
 - The host plugin performs some privileged management operations. Install only official versions from this repository and GitHub Releases; do not install untrusted plugins or scripts.
 
 ## Source code and licensing
@@ -164,4 +164,4 @@ The container usually has no corresponding configuration. For example, a contain
 
 **Do I need to enter the API key again on another phone or browser?**
 
-Not necessarily. If server configuration backup is enabled, restore the backup on the new device to recover the API key. Without a backup, re-enter it. The API key does not sync automatically without a backup.
+Not necessarily. If server configuration backup is enabled, restore it on the new device to recover the API key. An encrypted backup also requires its original recovery passphrase. Without a backup, re-enter the key. The API key does not sync automatically without a backup.

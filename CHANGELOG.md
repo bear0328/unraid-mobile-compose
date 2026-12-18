@@ -2,6 +2,31 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (215)] - 2026-12-18
+
+### Added
+
+- Upgrade native configuration backups to encrypted v2 using PBKDF2-HMAC-SHA256 + AES-256-GCM; keep the recovery passphrase only in the device Keychain and explicitly exclude it from Keychain snapshots
+- Add first-time passphrase setup/confirmation, encryption status, and v1/v2 restore to the native backup screen; Chinese/English UI and full dual-simulator XCTest pass, with physical-device testing skipped by convention
+
+### Fixed
+
+- Skip native automatic backups when no recovery passphrase is stored instead of producing another v1 plaintext backup
+- Authenticate an existing remote v2 backup before upload; wrong passphrases, tampering, or invalid legacy packages never trigger an overwriting PUT
+
+## [1.7.16] - 2026-12-18
+
+### Added
+
+- Encrypt server configuration backups as v2 with PBKDF2-HMAC-SHA256 + AES-256-GCM; require at least 12 passphrase characters and keep the passphrase only on the local device. Legacy v1 plaintext backups remain restorable and migrate after the next successful backup
+- Prefer WebCrypto on HTTPS/localhost and fall back to Noble on LAN HTTP; use CommonCrypto + CryptoKit natively, with fixed vectors proving cross-client compatibility
+- Verify v1 restore, v2 migration, wrong-passphrase rejection, and authenticated recovery through real Nginx; the stored payload contains no plaintext and decrypts with AES-GCM authentication
+
+### Changed
+
+- Run automatic backups only when a recovery passphrase is stored locally; exclude that passphrase from safe file exports and server backup contents
+- Clarify device-migration FAQ: an available backup restores the API key, an encrypted backup also needs its recovery passphrase, and only a device without a backup must re-enter it
+
 ## [1.7.15] - 2026-12-18
 
 ### Changed
