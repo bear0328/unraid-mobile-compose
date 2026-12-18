@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.7.15] - 2026-12-18
+
+### Changed
+
+- Upgrade Web/Docker production dependencies to React Router 7.18.8 and ws 8.23.3, clearing known production dependency advisories; verify deep links and navigation in a real browser
+- Add valid-key hash allowlisting, per-IP/per-key/global rate limits, and binding-capacity protection to license activation; same-server rechecks no longer rewrite storage within 24 hours, and allowlist updates for newly issued keys require no restart
+- Add storage and allowlist status to license health checks plus scheduled public monitoring; provide AES-256-GCM encrypted backup/restore tooling while clients still upload only SHA-256 hashes and existing binding/offline behavior remains unchanged
+
+### Fixed
+
+- Stop requiring inline release history in the public user README; keep version details in the synchronized CHANGELOG
+- Correct the device-migration FAQ: a server configuration backup restores the API key, while a new device without a backup must re-enter it
+
 ## [2026.12.18.1] - 2026-12-18
 
 ### Changed

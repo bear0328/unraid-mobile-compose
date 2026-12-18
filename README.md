@@ -164,4 +164,4 @@ The container usually has no corresponding configuration. For example, a contain
 
 **Do I need to enter the API key again on another phone or browser?**
 
-Yes. The API key is stored only on the current device or browser and does not sync automatically to other devices.
+Not necessarily. If server configuration backup is enabled, restore the backup on the new device to recover the API key. Without a backup, re-enter it. The API key does not sync automatically without a backup.

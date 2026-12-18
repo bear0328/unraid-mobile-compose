@@ -10,7 +10,7 @@
 <!ENTITY emhttpLOC "&emhttpPATH;/&name;">
 <!ENTITY packagefile "&name;-&version;.tar.gz">
 <!ENTITY packageURL "https://github.com/bear0328/unraid-mobile-compose/releases/download/v2026.12.18.1/unraid-mobile-2026.12.18.1.tar.gz">
-<!ENTITY packageSHA256 "b0f1c669e95ac6039f4dd2b8b06733e852f45b21fa6764b1583609a0d0a6f49e">
+<!ENTITY packageSHA256 "1b68d41884d87e1a4343e71325bd92224055f6da136e4da750ea91191ccfd357">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;"
         pluginURL="&pluginURL;" icon="unraid-mobile.png" min="7.2.0"
