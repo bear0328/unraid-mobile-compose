@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (217)] - 2026-12-18
+
+### Fixed
+
+- Component versions page no longer shows a "latest" Docker version lower than the installed container; when the host reports an older latest, display the current version as latest
+- Works together with host plugin v2026.12.18.2, which reports Docker latest from the public manifest instead of the installed plugin's APP_VERSION
+
+## [2026.12.18.2] - 2026-12-18
+
+### Fixed
+
+- Docker latest version is read from the public manifest `dockerVersion` entity instead of the installed host plugin's `APP_VERSION`, so Docker-only releases (v1.7.15/v1.7.16) are no longer reported as v1.7.14; legacy manifests without the entity fall back to APP_VERSION
+- Release scripts now keep `dockerVersion` in the plugin manifest in sync with the Docker/Web version on both combined and host-plugin-only releases
+
 ## [TestFlight 2.0.0 (215)] - 2026-12-18
 
 ### Added

@@ -160,7 +160,7 @@ const TEMPLATE_USER_DIR = '/boot/config/plugins/dockerMan/templates-user';
 const PLUGIN_WORK_DIR = '/tmp/unraid-mobile-plugins';
 const PLUGIN_WORKER = '/usr/local/emhttp/plugins/unraid-mobile/plugin-worker.php';
 const PLUGIN_INSTALLED_DIR = '/var/log/plugins';
-// 最新宿主插件版本由公仓清单提供；latest 仍返回 APP_VERSION 供旧 App 判断 Docker，
+// 最新宿主插件版本由公仓清单提供；latest 取清单 dockerVersion（缺省才回退 APP_VERSION）供旧 App 判断 Docker，
 // pluginLatest 独立返回 CalVer，避免两套版本号互相冒充。App 不直连 GitHub。
 const LATEST_VERSION_MANIFEST_URL = HOST_UPDATE_REPO . '/master/unraid-mobile.plg';
 const LATEST_VERSION_CACHE_FILE = PLUGIN_WORK_DIR . '/latestversion.json';
@@ -6330,7 +6330,13 @@ if ($method === 'GET') {
         if (!preg_match('/<!ENTITY\s+version\s+"(\d+(?:\.\d+){2,3})"/', (string) $resp['body'], $m)) {
             fail(502, '最新版本清单格式无效');
         }
-        $payload = ['latest' => APP_VERSION, 'pluginLatest' => $m[1], 'checkedAt' => $now];
+        // Docker 最新版本以公仓清单 dockerVersion 为准；旧清单缺该实体时才回退本机 APP_VERSION，
+        // 避免只升级了 Docker 镜像、未重装宿主插件时把旧 APP_VERSION 当成最新版。
+        $latestDocker = APP_VERSION;
+        if (preg_match('/<!ENTITY\s+dockerVersion\s+"(\d+\.\d+\.\d+)"/', (string) $resp['body'], $dm)) {
+            $latestDocker = $dm[1];
+        }
+        $payload = ['latest' => $latestDocker, 'pluginLatest' => $m[1], 'checkedAt' => $now];
         if (!is_dir(PLUGIN_WORK_DIR)) {
             @mkdir(PLUGIN_WORK_DIR, 0755, true);
         }
