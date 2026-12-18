@@ -37,9 +37,8 @@ declare(strict_types=1);
  *   GET  ?action=vminfo&vm=UUID             VM 静态配置(libvirt XML,旧名称寻址兼容)
  *   GET  ?action=vmstats&vm=UUID            VM CPU/内存/磁盘/网络原始计数器(domstats)
  *   GET  ?action=vmlog&vm=UUID&offset=N     QEMU/libvirt 日志字节游标增量读取(固定目录)
- *   GET  ?action=updates                    有更新的镜像 ref 列表(合并 webGui 主缓存与
- *                                           Compose 补充缓存,剥 library/ 前缀;补充缓存
- *                                           过期时后台补扫,请求不同步等待 Registry)
+ *   GET  ?action=updates                    有更新的镜像 ref 列表(只读合并 webGui 主缓存与
+ *                                           Compose 补充缓存,剥 library/ 前缀;绝不触发扫描)
  *   GET  ?action=updates&meta=1             同上,另附 running/completed/total/lastCheckedAt 等扫描状态
  *   GET  ?action=updatescan                 只读扫描状态(不触发新扫描)
  *   PUT  {action:updatecheck}               强制后台复查全部当前镜像;已有扫描则附着,不拉取/重建容器
@@ -71,7 +70,7 @@ declare(strict_types=1);
  *               其次 /boot/config/plugins/unraid-mobile/proxy 一行 http(s)://host:port;
  *               再次 CA 商店 community.applications/proxy.cfg,最后直连。
  *               仅作用于 latestversion / CA feed / hostupdate 下载(自有 GitHub 通道);
- *               不影响 License 中心、GraphQL、docker daemon 与 Unraid 官方 plugin CLI
+ *               不影响 License 中心、GraphQL、镜像 Registry 检查、docker daemon 与 Unraid 官方 plugin CLI
  *   GET  ?action=externalprojects          非 compose.manager 的 Compose 项目与容器名
  *   PUT  {action:externalupdate,name,expectedId,requestId}
  *                                         外部 Compose 项目异步 pull + 重建;路径只取实时容器标签
@@ -121,8 +120,6 @@ const UPDATE_STATUS_FILE = '/var/lib/docker/unraid-update-status.json';
 const UPDATE_EXTRA_STATUS_FILE = '/tmp/unraid-mobile-update-status.json';
 const UPDATE_SCAN_LOCK_FILE = '/tmp/unraid-mobile-update-scan.lock';
 const UPDATE_SCAN_STATUS_FILE = '/tmp/unraid-mobile-update-scan-status.json';
-const UPDATE_SCAN_INTERVAL = 86400;
-const UPDATE_SCAN_RETRY_INTERVAL = 300;
 
 // 【续 118】缓存池文件搜索:只读 SSD cache 池,不碰 /mnt/user、/mnt/disk*(唤盘红线)
 const CACHE_POOL_DIR = '/mnt/cache';
@@ -1264,10 +1261,7 @@ function readVmLog(string $vm, int $offset): array
     return ['content' => $content, 'offset' => $nextOffset, 'size' => $size, 'reset' => $reset];
 }
 
-/**
- * 补充缓存过期时后台补扫。HTTP 请求只读现有结果,不同步等待 Registry;
- * flock 防止并发请求启动多个扫描进程,锁文件保留在 tmpfs 中。
- */
+/** 扫描进度只由手动检查任务写入；GET 请求只读取现有状态。 */
 function writeImageUpdateScanStatus(array $status): void
 {
     $json = json_encode($status, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
@@ -1283,8 +1277,8 @@ function writeImageUpdateScanStatus(array $status): void
     }
 }
 
-/** 启动全局唯一的只读 Registry 扫描;撞锁返回 false,由调用方附着现有任务。 */
-function startImageUpdateScan(int $baseCheckedAt = 0, bool $force = false): bool
+/** 仅由 PUT updatecheck 调用；撞锁返回 false，由调用方附着现有任务。 */
+function startImageUpdateScan(): bool
 {
     if (!is_file(__DIR__ . '/update-status.php')) {
         return false;
@@ -1299,7 +1293,7 @@ function startImageUpdateScan(int $baseCheckedAt = 0, bool $force = false): bool
     }
     @flock($lock, LOCK_UN);
     @fclose($lock);
-    // 先落 running,覆盖 worker 尚未取得锁的启动间隙;30s 未持锁会由状态读取方判异常。
+    // 先落 running，覆盖 worker 尚未取得锁的启动间隙；30s 未持锁会由状态读取方判异常。
     writeImageUpdateScanStatus([
         'running' => true,
         'startedAt' => time(),
@@ -1313,37 +1307,8 @@ function startImageUpdateScan(int $baseCheckedAt = 0, bool $force = false): bool
         'lastError' => null,
     ]);
     $command = PATH_ENV . ' nohup /usr/bin/php ' . escapeshellarg(__DIR__ . '/update-status.php') . ' --scan';
-    $command .= $force ? ' --force' : ' --after ' . $baseCheckedAt;
     exec($command . ' > /dev/null 2>&1 < /dev/null &');
     return true;
-}
-
-function scheduleImageUpdateScan(array $extra): void
-{
-    $interval = UPDATE_SCAN_INTERVAL;
-    $baseCheckedAt = @filemtime(UPDATE_STATUS_FILE) ?: 0;
-    foreach ($extra as $entry) {
-        if (!is_array($entry)) {
-            continue;
-        }
-        $remote = $entry['remote'] ?? null;
-        if (($entry['status'] ?? null) !== 'local'
-            && (!is_string($remote) || $remote === '' || ($entry['status'] ?? null) === 'stale')) {
-            $interval = min($interval, UPDATE_SCAN_RETRY_INTERVAL);
-        }
-        // 主缓存整体重写会刷新文件 mtime，使所有同键主缓存项暂时覆盖补充缓存。
-        // 更新后补充缓存文件本身也可能刚被回写，不能仅凭其 mtime 跳过补扫；
-        // 逐项 checkedAt 早于主缓存时立即复查，并让 worker 绕过这些项的常规 TTL。
-        $checkedAt = is_int($entry['checkedAt'] ?? null) ? $entry['checkedAt'] : 0;
-        if ($checkedAt < $baseCheckedAt) {
-            $interval = 0;
-        }
-    }
-    $checkedAt = @filemtime(UPDATE_EXTRA_STATUS_FILE);
-    if ($checkedAt !== false && time() - $checkedAt < $interval) {
-        return;
-    }
-    startImageUpdateScan($baseCheckedAt);
 }
 
 /** 扫描状态可从任意 App 实例恢复;锁是真运行态,状态文件提供进度与完成时间。 */
@@ -1417,7 +1382,7 @@ function readImageUpdateMetadata(): array
  * 新鲜补扫的远端 digest 优先,主缓存用于补扫缺失或失败时的回退。
  * 返回时剥掉 Docker Hub 官方镜像的 library/ 前缀,与容器 image 原值对齐。
  * local digest 每次实测,避免手动 pull / Watchtower 后沿用冻结的旧值;
- * 远端 digest 由每日 webGui 任务和后台补扫维护(成功 24h、失败 5min 重试)。
+ * 远端 digest 由 webGui 任务和用户显式手动检查维护；读取本列表绝不启动扫描。
  * 本地或远端 digest 缺失时,回退缓存 local/status;unknown 不算有更新。
  */
 function readImageUpdates(): array
@@ -1441,7 +1406,6 @@ function readImageUpdates(): array
             $data[$image] = $entry;
         }
     }
-    scheduleImageUpdateScan($extra);
     if ($data === []) {
         return [];
     }
@@ -6423,7 +6387,7 @@ if ($method === 'PUT' && str_contains((string) ($_SERVER['CONTENT_TYPE'] ?? ''),
 
     // 用户显式强制复查 Registry;只读网络检查,不拉取镜像、不重建容器,重复点击附着现有扫描。
     if ($action === 'updatecheck') {
-        $started = startImageUpdateScan(0, true);
+        $started = startImageUpdateScan();
         $status = readImageUpdateScanStatus();
         if (!$started && !($status['running'] ?? false)) {
             fail(503, '无法启动镜像更新检查，请稍后重试');

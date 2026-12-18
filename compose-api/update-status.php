@@ -4,17 +4,15 @@
  * - pull/rebuild 成功后,把主缓存已有项和补充缓存的 local/remote 回写为当前 RepoDigest;
  * - --scan 独立复查全部当前容器镜像,结果写 /tmp 补充缓存。
  *
- * 主缓存由 webGui dockerupdate 定时任务维护;补充缓存由 api.php 后台扫描,
- * 成功项每天复查、失败项 5 分钟后重试,避免 HTTP 轮询同步等待 Registry。
- * 单个镜像查询失败不影响其他镜像;无远端 digest 时不判定有无更新。
+ * 主缓存由 webGui dockerupdate 定时任务维护；补充缓存只在用户显式手动检查时更新。
+ * 扫描由 api.php 后台执行，避免 HTTP 轮询同步等待 Registry；普通读取不调度扫描。
+ * 单个镜像查询失败不影响其他镜像；无远端 digest 时不判定有无更新。
  *
  * 用法: php update-status.php <stack_dir>     — compose.manager 栈(pull/rebuild 后)
  *       php update-status.php --image <ref>   — 单镜像容器更新后
  *       php update-status.php --compose <project> <working_dir> <config_file>...
  *                                               — 外部 Compose,保留项目与多配置文件参数
- *       php update-status.php --scan [--after UNIX_TS] [--force]
- *                                               — 独立复查全部当前镜像;after 之前的缓存项绕过常规 TTL;
- *                                               force 绕过所有 TTL,并写入可供 App 附着的扫描进度
+ *       php update-status.php --scan          — 手动全量复查当前镜像并写入可附着进度
  * 无参数 / 无镜像 → 静默 exit 0;主缓存缺失或损坏时仍同步补充缓存(绝不影响主流程)
  */
 
@@ -26,8 +24,6 @@ $statusFile = '/var/lib/docker/unraid-update-status.json';
 $extraStatusFile = '/tmp/unraid-mobile-update-status.json';
 $scanLockFile = '/tmp/unraid-mobile-update-scan.lock';
 $scanStatusFile = '/tmp/unraid-mobile-update-scan-status.json';
-const SCAN_SUCCESS_TTL = 86400;
-const SCAN_RETRY_TTL = 300;
 
 function syncExtraImageUpdates(string $extraStatusFile, string $lockFile, array $digests): void
 {
@@ -125,7 +121,6 @@ function classifyImageUpdateFailure(int $exitCode, string $error, bool $invalidM
 function scanImageUpdates(
     string $extraStatusFile,
     string $lockFile,
-    int $refreshIfCheckedBefore = 0,
     string $statusFile = ''
 ): void {
     $lock = @fopen($lockFile, 'c');
@@ -176,38 +171,7 @@ function scanImageUpdates(
             $oldRemote = $old !== null && is_string($old['remote'] ?? null) && $old['remote'] !== ''
                 ? $old['remote']
                 : null;
-            $needsRetry = ($old['status'] ?? null) !== 'local'
-                && ($oldRemote === null || ($old['status'] ?? null) === 'stale');
-            $ttl = $needsRetry ? SCAN_RETRY_TTL : SCAN_SUCCESS_TTL;
-            $checkedAt = $old !== null && is_int($old['checkedAt'] ?? null) ? $old['checkedAt'] : 0;
-            // 主缓存整体重写后，较早的补充缓存项必须重新查远端；否则常规 24h TTL
-            // 会让主缓存里的旧 remote 再次覆盖刚更新完的镜像，更新徽章反复出现。
-            if ($old !== null && $checkedAt >= $refreshIfCheckedBefore
-                && $checkedAt > 0 && time() - $checkedAt < $ttl) {
-                $extra[$image] = $old;
-                $oldReason = is_string($old['reason'] ?? null) ? $old['reason'] : null;
-                if (($old['status'] ?? null) === 'local' || $oldReason === 'local') {
-                    $localOnly++;
-                } elseif (($old['status'] ?? null) === 'stale' || $oldRemote === null) {
-                    $failed++;
-                }
-                if ($oldReason !== null) {
-                    $unverified[] = [
-                        'image' => $image,
-                        'reason' => $oldReason,
-                        'detail' => is_string($old['detail'] ?? null) ? $old['detail'] : null,
-                    ];
-                }
-                $completed++;
-                writeImageScanStatus($statusFile, [
-                    'running' => true, 'startedAt' => $startedAt, 'finishedAt' => null,
-                    'lastCheckedAt' => null, 'completed' => $completed, 'total' => $total,
-                    'failed' => $failed, 'localOnly' => $localOnly,
-                    'unverified' => $unverified, 'lastError' => null,
-                ]);
-                continue;
-            }
-
+            // 手动检查始终重新验证远端，不按缓存时间跳过，也不自动重试失败项。
             // 没有 RepoDigests 且没有历史远端结果的镜像通常是本机构建且从未推送，
             // 不应访问 Registry，也不计入“检查失败”。
             $inspectOut = [];
@@ -296,13 +260,7 @@ function scanImageUpdates(
 }
 
 if ($argv[1] === '--scan') {
-    $afterIndex = array_search('--after', $argv, true);
-    $force = in_array('--force', $argv, true);
-    $refreshIfCheckedBefore = $force ? PHP_INT_MAX
-        : (is_int($afterIndex) && isset($argv[$afterIndex + 1])
-            ? max(0, (int) $argv[$afterIndex + 1])
-            : 0);
-    scanImageUpdates($extraStatusFile, $scanLockFile, $refreshIfCheckedBefore, $scanStatusFile);
+    scanImageUpdates($extraStatusFile, $scanLockFile, $scanStatusFile);
     exit(0);
 }
 

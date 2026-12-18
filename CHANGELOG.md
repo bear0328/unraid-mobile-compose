@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [2026.12.18.3] - 2026-12-18
+
+### Changed
+
+- Make container update-status reads strictly read-only: switching tabs, normal refreshes, or stale caches no longer trigger online registry scans; only "Check for updates" starts a full check
+- Preserve progress reporting and task reattachment without replaying checks on page entry; Unraid's own update-cache maintenance is unchanged
+- Keep container checks/updates, Compose, and official plugin jobs independent of app-specific proxy files, using Unraid OPM and dockerd networking instead
+
 ## [TestFlight 2.0.0 (217)] - 2026-12-18
 
 ### Fixed
