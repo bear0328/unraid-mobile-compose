@@ -1,46 +1,163 @@
-Business Source License 1.1
+UNRAID MOBILE PROPRIETARY SOFTWARE LICENSE
 
-Licensor:                  bear0328
-Licensed Work:             unraid-mobile
-                           (c) 2026 bear0328
-Additional Use Grant:      个人及家庭自托管用途不受限制 — 你可以为自己的
-                           unRAID 服务器(不限台数)部署、使用、修改本软件。
-Change Date:               每个版本发布之日起 4 年(该版本自 Change Date 起
-                           按 Change License 授权)
-Change License:            MIT License
+Copyright (c) 2026 bear0328. All rights reserved.
 
-Terms
+This License applies to Unraid Mobile, including its native applications, Web
+application, Docker images, host plugin, installation and deployment files,
+and documentation distributed through this repository or other official
+channels (collectively, the "Software"). Third-party components included in
+or used by the Software remain subject to their respective licenses.
 
-The Licensor hereby grants you the right to copy, modify, create derivative
-works, redistribute, and make non-production use of the Licensed Work. The
-Licensor may make an Additional Use Grant, above, permitting limited
-production use.
+1. LIMITED LICENSE GRANT
 
-Effective on the Change Date, or the fourth anniversary of the first publicly
-available distribution of a specific version of the Licensed Work under this
-License, whichever comes first, the Licensor hereby grants you rights under
-the terms of the Change License, and the rights granted in the paragraph
-above terminate.
+Subject to your compliance with this License, the Licensor grants you a
+limited, non-exclusive, non-transferable, non-sublicensable license to install
+and use official distributions of the Software for personal or home
+self-hosting on Unraid servers that you own or control.
 
-If your use of the Licensed Work does not comply with the requirements
-currently in effect as described in this License, you must purchase a
-commercial license from the Licensor, its affiliates, or its authorized
-resellers, or you must refrain from using the Licensed Work.
+Free features may be used without a Pro license key. Pro features require a
+valid Pro license key and are also subject to the applicable purchase and
+activation terms.
 
-For the avoidance of doubt, without a commercial license you may NOT:
-- offer the Licensed Work to third parties as a hosted, managed, or
-  software-as-a-service product;
-- sell, resell, or bundle the Licensed Work (or derivative works) as part of
-  a paid product or service;
-- use the Licensed Work to provide commercial services to third parties.
+You may make reasonable backup copies and change documented configuration
+values solely for your own installation and use of the Software.
 
-THE LICENSED WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, express
-or implied, including but not limited to the warranties of merchantability,
-fitness for a particular purpose and noninfringement. In no event shall the
-Licensor be liable for any claim, damages or other liability, whether in an
-action of contract, tort or otherwise, arising from, out of or in connection
-with the Licensed Work or the use or other dealings in the Licensed Work.
+2. RESTRICTIONS
 
-(本许可为 Business Source License 1.1 标准条款的实例化。
- 中文说明仅供参考:个人/家庭自托管随意用;禁止转售、禁止做成收费服务;
- 每个版本发布满 4 年后自动转为 MIT 完全自由许可。)
+Except for the limited rights expressly granted above or with the Licensor's
+prior written permission, you may not:
+
+a. copy, modify, adapt, translate, or create derivative works of the Software
+   or the files published in this repository, except for documented
+   configuration changes and backup copies permitted by Section 1;
+
+b. redistribute, publish, rehost, resell, rent, lease, sublicense, or otherwise
+   make the Software or derivative works available to third parties;
+
+c. use the Software to provide a paid, hosted, managed, or software-as-a-service
+   product to third parties;
+
+d. remove or obscure copyright, trademark, license, or attribution notices;
+
+e. bypass, disable, or tamper with Pro activation, license validation, server
+   binding, or device limits; or
+
+f. reverse engineer, decompile, or disassemble the native applications, Web
+   frontend, or other compiled components, except where such restriction is
+   prohibited by applicable law.
+
+Sharing unmodified links to the official repository, official releases, or
+official installation addresses is permitted.
+
+3. CLOSED-SOURCE STATUS AND OWNERSHIP
+
+Unraid Mobile is proprietary, closed-source software. Publishing selected
+installation, deployment, plugin, template, configuration, or documentation
+files does not make the Software open source and does not grant rights to the
+unpublished application source code.
+
+No provision of this License converts any version of the Software to the MIT
+License or any other open-source license.
+
+The Software is licensed, not sold. The Licensor retains all right, title, and
+interest in and to the Software, including all intellectual property rights
+not expressly granted by this License.
+
+4. TERMINATION
+
+This License terminates automatically if you materially breach its terms.
+Upon termination, you must stop using the Software and destroy copies in your
+possession or control, except where retention is required by applicable law.
+Sections 2, 3, and 5 survive termination.
+
+5. DISCLAIMER OF WARRANTIES AND LIMITATION OF LIABILITY
+
+THE SOFTWARE IS PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.
+THE LICENSOR DOES NOT WARRANT THAT THE SOFTWARE WILL BE UNINTERRUPTED,
+ERROR-FREE, SECURE, OR COMPATIBLE WITH EVERY ENVIRONMENT.
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE LICENSOR SHALL NOT BE
+LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE
+DAMAGES, OR FOR ANY LOSS OF DATA, PROFITS, REVENUE, OR BUSINESS OPPORTUNITY,
+ARISING OUT OF OR RELATED TO THE SOFTWARE OR THIS LICENSE, EVEN IF ADVISED OF
+THE POSSIBILITY OF SUCH DAMAGES.
+
+6. LANGUAGE
+
+The English version of this License is the controlling version. The Chinese
+translation below is provided for convenience only.
+
+----------------------------------------------------------------------------
+
+UNRAID MOBILE 专有软件许可协议
+
+版权所有 (c) 2026 bear0328。保留所有权利。
+
+本协议适用于 Unraid Mobile，包括通过本仓库或其他官方渠道分发的原生
+应用、Web 应用、Docker 镜像、宿主插件、安装与部署文件及文档（以下统称
+“本软件”）。本软件包含或使用的第三方组件仍适用其各自的许可条款。
+
+1. 有限许可
+
+在你遵守本协议的前提下，许可方授予你一项有限的、非独占的、不可转让、
+不可再许可的许可，允许你在自己拥有或控制的 Unraid 服务器上，为个人或
+家庭自托管目的安装和使用官方渠道分发的本软件。
+
+免费功能无需 Pro License Key。Pro 功能需要有效的 Pro License Key，并同时
+受适用的购买与激活条款约束。
+
+你可以为自己的安装和使用制作合理数量的备份，并按照公开文档修改必要的
+配置值。
+
+2. 使用限制
+
+除本协议明确授予的有限权利或事先获得许可方书面许可外，你不得：
+
+a. 复制、修改、改编、翻译本软件或本仓库公开的文件，或据此创作衍生作品；
+   第 1 条允许的配置修改和备份除外；
+
+b. 再分发、公开提供、重新托管、转售、出租、租赁、再许可本软件或衍生作品，
+   或以其他方式向第三方提供；
+
+c. 将本软件用于向第三方提供付费、托管、代管或软件即服务产品；
+
+d. 删除或遮挡版权、商标、许可或署名信息；
+
+e. 绕过、禁用或篡改 Pro 激活、许可验证、服务器绑定或设备数量限制；
+
+f. 对原生应用、Web 前端或其他编译组件进行逆向工程、反编译或反汇编；
+   适用法律明确禁止此类限制的情形除外。
+
+你可以分享未经修改的官方仓库、官方发布页面或官方安装地址链接。
+
+3. 闭源状态与权利归属
+
+Unraid Mobile 是专有的闭源软件。公开部分安装、部署、插件、模板、配置或
+文档文件，不代表本软件转为开源，也不表示授予任何未公开应用源码的权利。
+
+本协议的任何条款均不会将本软件的任何版本转换为 MIT 或其他开源许可。
+
+本软件以许可方式提供，而非出售。许可方保留本软件的全部权利、所有权和
+利益，包括本协议未明确授予的所有知识产权。
+
+4. 协议终止
+
+如你严重违反本协议条款，本协议将自动终止。协议终止后，你必须停止使用
+本软件并销毁你持有或控制的副本，适用法律要求保留的除外。第 2、3、5 条
+在协议终止后继续有效。
+
+5. 免责声明与责任限制
+
+本软件按“现状”和“可用”基础提供，不附带任何明示或默示保证，包括但不
+限于对适销性、特定用途适用性和不侵权的默示保证。许可方不保证本软件不会
+中断、没有错误、绝对安全，或适用于所有运行环境。
+
+在适用法律允许的最大范围内，许可方不对因本软件或本协议引起或与之相关的
+任何间接、附带、特殊、后果性或惩罚性损害，以及任何数据、利润、收入或商业
+机会损失承担责任，即使已被告知可能发生此类损害。
+
+6. 协议语言
+
+本协议以英文版本为准，中文翻译仅供参考。
