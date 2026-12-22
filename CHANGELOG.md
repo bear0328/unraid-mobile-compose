@@ -10,6 +10,14 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - Warn after repeated progress-connection failures and automatically reattach to the original host task without replaying the update request; explain when a pull has had no new log output for 45 seconds
 - Add actionable Unraid DNS, Docker proxy, and registry-mirror guidance for TLS, DNS, timeout, reset, EOF, and rate-limit failures during image pulls
 
+## [2026.12.22.2] - 2026-12-22
+
+### Changed
+
+- Increase the shared dashboard GPU-sampling cache from 4 to 10 seconds while CPU, memory, and network metrics retain their existing real-time cadence, reducing `intel_gpu_top`/`nvidia-smi` process launches
+- Use non-blocking mutual exclusion for expired GPU samples so other clients reuse cached data; when sampling returns no data and a valid previous sample exists, preserve it and back off for a full TTL instead of clearing the display or launching duplicate samplers
+- Host plugin update only; Docker/Web remain v1.7.16 and the native app is unchanged
+
 ## [2026.12.22.1] - 2026-12-22
 
 ### Changed

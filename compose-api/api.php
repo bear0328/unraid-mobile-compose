@@ -938,26 +938,62 @@ function readDashboardMetrics(): array
 }
 
 /**
- * GPU 采样结果按 TTL 缓存(tmp 文件)。intel_gpu_top(-n 2 -s 500)自身采样约 1s、
- * nvidia-smi 每次冷启动进程;若随 1s liveTick 每次都 fork,服务器端开销大且会把
- * 串行 PollLoop 的实际周期拖到 2s+。这里 GPU 按 4s 降频(CPU 功耗/内存仍每次实时读),
- * 对趋势观察足够,同时省去约 3/4 的外部命令;原生与 Web 前端均无需改动。
+ * GPU 采样结果按 TTL 缓存(tmp 文件)。intel_gpu_top(-n 2 -s 500)自身采样约 0.6-1s、
+ * nvidia-smi 每次冷启动进程;若随 2s liveTick 每次都 fork,会放大宿主开销并拖慢整轮聚合。
+ * GPU 按 10s 降频(CPU/内存/网卡仍每次实时读),过期时非阻塞抢锁:其他客户端直接吃旧值,
+ * 不重复启动外部命令;采样空结果且已有有效旧值时保留旧值并推迟重试,避免故障清空展示。
  */
-function readGpusCached(int $ttl = 4): array
+function readGpusCached(int $ttl = 10): array
 {
     $cacheFile = '/tmp/unraid-mobile-compose-gpus.json';
-    $now = time();
-    $cached = @file_get_contents($cacheFile);
-    if ($cached !== false) {
-        $decoded = json_decode($cached, true);
-        if (is_array($decoded) && isset($decoded['ts'], $decoded['gpus'])
-            && is_array($decoded['gpus']) && ($now - (int) $decoded['ts']) < $ttl) {
-            return $decoded['gpus'];
+    $readCache = static function () use ($cacheFile): array {
+        $raw = @file_get_contents($cacheFile);
+        if ($raw === false) {
+            return [];
         }
+        $decoded = json_decode($raw, true);
+        return is_array($decoded) && isset($decoded['ts'], $decoded['gpus'])
+            && is_array($decoded['gpus']) ? $decoded : [];
+    };
+    $now = time();
+    $cache = $readCache();
+    $stale = $cache['gpus'] ?? [];
+    if (isset($cache['ts']) && ($now - (int) $cache['ts']) < $ttl) {
+        return $stale;
     }
-    $gpus = array_merge(readIntelGpus(), readNvidiaGpus());
-    @file_put_contents($cacheFile, json_encode(['ts' => $now, 'gpus' => $gpus]), LOCK_EX);
-    return $gpus;
+
+    $lock = @fopen($cacheFile . '.lock', 'c');
+    if ($lock === false) {
+        return $stale;
+    }
+    if (!@flock($lock, LOCK_EX | LOCK_NB)) {
+        @fclose($lock);
+        return $stale;
+    }
+    try {
+        // 等锁间隙另一个请求可能已完成采样;拿到锁后必须复核,避免紧接着重复 fork。
+        $cache = $readCache();
+        $stale = $cache['gpus'] ?? [];
+        if (isset($cache['ts']) && (time() - (int) $cache['ts']) < $ttl) {
+            return $stale;
+        }
+        $sampled = array_merge(readIntelGpus(), readNvidiaGpus());
+        // 外部命令超时/无输出会返回空数组;有旧值时按失败处理,同时以新 ts 退避一个完整 TTL。
+        $gpus = $sampled === [] && $stale !== [] ? $stale : $sampled;
+        $json = json_encode(['ts' => time(), 'gpus' => $gpus]);
+        $tmp = $cacheFile . '.tmp-' . getmypid();
+        if ($json !== false && @file_put_contents($tmp, $json, LOCK_EX) !== false) {
+            if (!@rename($tmp, $cacheFile)) {
+                @unlink($tmp);
+            }
+        } else {
+            @unlink($tmp);
+        }
+        return $gpus;
+    } finally {
+        @flock($lock, LOCK_UN);
+        @fclose($lock);
+    }
 }
 
 /**
