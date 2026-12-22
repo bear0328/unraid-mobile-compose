@@ -148,6 +148,9 @@ const INDEX_CRON_REGISTER = '/usr/local/emhttp/plugins/unraid-mobile/register-in
 const DOCKER_UPDATE_DIR = '/tmp/unraid-mobile-dockerupdate';
 const DOCKER_UPDATE_SCRIPT = '/usr/local/emhttp/plugins/dynamix.docker.manager/scripts/update_container';
 const DOCKER_UPDATE_SETSID = '/usr/bin/setsid';
+const DOCKER_UPDATE_TIMEOUT = '/usr/bin/timeout';
+// 单次镜像拉取总上限 30 分钟（不是无输出看门狗，避免误杀仍在下载的大层）；超时后绝不进入重建。
+const DOCKER_PULL_TIMEOUT_SEC = 1800;
 const DOCKER_UPDATE_START_GRACE_SEC = 30;
 const EXTERNAL_UPDATE_DIR = '/tmp/unraid-mobile-externalupdate';
 // 宿主后端自升级:独立 tmpfs 任务,下载固定 tag 发布包并全量校验后调用既有幂等安装器。
@@ -1380,8 +1383,10 @@ function readImageUpdateMetadata(): array
 /**
  * 有更新的镜像 ref 列表:合并 webGui 主缓存与当前容器镜像的补充缓存。
  * 新鲜补扫的远端 digest 优先,主缓存用于补扫缺失或失败时的回退。
+ * 只统计当前容器仍引用的镜像,已删除容器的遗留缓存不产生更新。
  * 返回时剥掉 Docker Hub 官方镜像的 library/ 前缀,与容器 image 原值对齐。
- * local digest 每次实测,避免手动 pull / Watchtower 后沿用冻结的旧值;
+ * 缓存 local=remote 是明确的同版本记录,不能再拿旧 remote 与当前本地摘要制造更新；
+ * 其余记录实测 local digest,避免手动 pull / Watchtower 后沿用冻结的旧值。
  * 远端 digest 由 webGui 任务和用户显式手动检查维护；读取本列表绝不启动扫描。
  * 本地或远端 digest 缺失时,回退缓存 local/status;unknown 不算有更新。
  */
@@ -1408,6 +1413,32 @@ function readImageUpdates(): array
     }
     if ($data === []) {
         return [];
+    }
+
+    // 主缓存会保留已删除容器的镜像。只读 docker ps 取得当前引用集合；
+    // 查询失败时保留原合并结果,不能把全部更新误清成零。
+    $currentImages = null;
+    $containerImages = [];
+    $containerImagesCode = 0;
+    @exec(
+        PATH_ENV . ' ' . DOCKER . ' ps -a --format ' . escapeshellarg('{{.Image}}') . ' 2>/dev/null',
+        $containerImages,
+        $containerImagesCode
+    );
+    if ($containerImagesCode === 0) {
+        $currentImages = [];
+        foreach ($containerImages as $line) {
+            $image = trim($line);
+            if ($image === '' || str_starts_with($image, 'sha256:')
+                || preg_match('/^[a-f0-9]{12,64}$/i', $image)) {
+                continue;
+            }
+            $key = str_contains($image, ':') ? $image : $image . ':latest';
+            if (!str_contains($key, '/')) {
+                $key = 'library/' . $key;
+            }
+            $currentImages[$key] = true;
+        }
     }
 
     // 本地真实 digest 集合:逐候选 `docker image inspect` 取全部 RepoDigests。
@@ -1464,24 +1495,30 @@ function readImageUpdates(): array
         if (!is_string($image) || !is_array($entry)) {
             continue;
         }
+        if ($currentImages !== null && !isset($currentImages[$image])) {
+            continue;
+        }
         $remote = $entry['remote'] ?? null;
         $remote = is_string($remote) && $remote !== '' ? $remote : null;
+        $local = $entry['local'] ?? null;
+        $local = is_string($local) && $local !== '' ? $local : null;
+        $sameCachedDigest = $local !== null && $remote !== null && $local === $remote;
         // inspect 用缓存原 key(docker 兼容 library/ 前缀);返回列表用剥前缀的 ref
         $ref = (string) preg_replace('#^library/#', '', $image);
-        // 有 remote 才值得实测(无 remote 的 inspect 了也没东西可比)
-        $actualLocal = $remote !== null ? $actualLocalOf($image) : null;
+        // local=remote 已是同版本结论,旧 remote 与当前本地不同只能说明缓存陈旧或本地已变化,
+        // 不能据此反推远端出现更新。只有缓存摘要不同的记录才需要实测当前 local。
+        $actualLocal = $remote !== null && !$sameCachedDigest ? $actualLocalOf($image) : null;
 
-        if ($actualLocal !== null && $remote !== null) {
+        if ($sameCachedDigest) {
+            $hasUpdate = false;
+        } elseif ($actualLocal !== null && $remote !== null) {
             // 集合成员判定:远端 digest 已在本机 digest 集合内 → 本地已是该内容,无更新。
             // 不做等值比较(同一 image ID 多 RepoDigest,顺序不保证当前 tag 值排第一)。
             $hasUpdate = !in_array($remote, $actualLocal, true);
+        } elseif ($local !== null && $remote !== null) {
+            $hasUpdate = $local !== $remote; // 回退:缓存原值比对
         } else {
-            $local = $entry['local'] ?? null;
-            if (is_string($local) && $local !== '' && $remote !== null) {
-                $hasUpdate = $local !== $remote; // 回退:缓存原值比对
-            } else {
-                $hasUpdate = ($entry['status'] ?? null) === 'false';
-            }
+            $hasUpdate = ($entry['status'] ?? null) === 'false';
         }
         if ($hasUpdate) {
             $updates[] = $ref;
@@ -2159,8 +2196,10 @@ function runComposeAsync(string $dir, string $op, string $args): void
     // 【续 50 D3-3】异步动作的真实成败在后台 shell 里,完成时把审计行追加进 AUDIT_LOG
     // 【续 68.2】pull/rebuild 成功后(rm .op-running 之前)回写 unraid-api 更新状态缓存,
     //   否则「更新」徽章要等 unraid-api 次日 6AM cron 才消
+    $pullTimeout = $op === 'pull' ? 'timeout -k 30 ' . DOCKER_PULL_TIMEOUT_SEC . ' ' : '';
     $inner = sprintf(
-        'cd %s && %s %s compose %s > last_cmd.log 2>&1; ec=$?; '
+        'cd %s && %s %s %s compose %s > last_cmd.log 2>&1; ec=$?; '
+        . 'if [ "$ec" -eq 124 ] || [ "$ec" -eq 137 ]; then printf \'\n!! 镜像拉取超过 30 分钟，已停止本次操作；未执行后续重建。请检查宿主访问镜像仓库的网络、DNS 或代理后重试。\n\' >> last_cmd.log; fi; '
         . 'printf \'{"result":"%%s","exit_code":%%d,"operation":"%s","timestamp":"%%s"}\' '
         . '"$([ "$ec" -eq 0 ] && echo success || echo error)" "$ec" "$(date \'+%%Y-%%m-%%dT%%H:%%M:%%S%%z\')" '
         . '> last_result.json; '
@@ -2170,6 +2209,7 @@ function runComposeAsync(string $dir, string $op, string $args): void
         . 'rm -f .op-running',
         escapeshellarg($dir),
         PATH_ENV,
+        $pullTimeout,
         DOCKER,
         $args,
         $op,
@@ -2450,6 +2490,7 @@ function dockerUpdateJobScript(array $job): string
         . 'expectedId=' . escapeshellarg((string) $job['expectedId']) . "\n"
         . 'templateRevision=' . escapeshellarg((string) $job['templateRevision']) . "\n"
         . 'dockerBin=' . escapeshellarg(DOCKER) . "\n"
+        . 'timeoutBin=' . escapeshellarg(DOCKER_UPDATE_TIMEOUT) . "\n"
         . 'updateScript=' . escapeshellarg(DOCKER_UPDATE_SCRIPT) . "\n"
         . 'setsidBin=' . escapeshellarg(DOCKER_UPDATE_SETSID) . "\n"
         . 'updateStatusScript=' . escapeshellarg(__DIR__ . '/update-status.php') . "\n"
@@ -2493,7 +2534,13 @@ function dockerUpdateJobScript(array $job): string
         . 'trep=$(sed -n \'s:.*<Repository>\\(.*\\)</Repository>.*:\1:p\' "$tmpl" | head -1 | tr -d \'[:space:]\')' . "\n"
         . 'pulls="$img"; [ -n "$trep" ] && [ "$trep" != "$img" ] && pulls="$img $trep"' . "\n"
         . 'if [ "$ec" -eq 0 ]; then' . "\n"
-        . '  for ref in $pulls; do echo; echo "== 拉取镜像 $ref =="; "$dockerBin" pull "$ref" || { ec=$?; break; }; done' . "\n"
+        . '  for ref in $pulls; do' . "\n"
+        . '    echo; echo "== 拉取镜像 $ref =="' . "\n"
+        . '    "$timeoutBin" -k 30 ' . DOCKER_PULL_TIMEOUT_SEC . ' "$dockerBin" pull "$ref" || {' . "\n"
+        . '      ec=$?; if [ "$ec" -eq 124 ] || [ "$ec" -eq 137 ]; then' . "\n"
+        . '        echo "!! 镜像拉取超过 30 分钟，已停止本次更新；旧容器未重建。请检查宿主访问镜像仓库的网络、DNS 或代理后重试。";' . "\n"
+        . '      fi; break;' . "\n"
+        . '    }; done' . "\n"
         . 'fi' . "\n"
         . 'if [ "$ec" -eq 0 ]; then assert_identity || ec=75; fi' . "\n"
         . 'if [ "$ec" -eq 0 ]; then' . "\n"
@@ -2517,6 +2564,7 @@ function runDockerUpdateAsync(string $name, string $tmpl, array $container,
     ?string $clientExpectedId, string $requestId): array
 {
     if (!is_executable(DOCKER_UPDATE_SETSID)) fail(503, '宿主缺少 setsid,无法安全跟踪更新任务');
+    if (!is_executable(DOCKER_UPDATE_TIMEOUT)) fail(503, '宿主缺少 timeout,无法保护镜像拉取任务');
     $templateRevision = @hash_file('sha256', $tmpl);
     if (!is_string($templateRevision)) fail(422, '用户模板读取失败,已取消更新');
     $dir = DOCKER_UPDATE_DIR . '/' . $name;
@@ -3097,6 +3145,7 @@ function externalUpdateJobScript(array $job): string
         . 'expectedSpec=' . escapeshellarg((string) $job['spec']) . "\n"
         . 'specHash=' . escapeshellarg(hash('sha256', (string) $job['spec'])) . "\n"
         . 'dockerBin=' . escapeshellarg(DOCKER) . "\n"
+        . 'timeoutBin=' . escapeshellarg(DOCKER_UPDATE_TIMEOUT) . "\n"
         . 'setsidBin=' . escapeshellarg(DOCKER_UPDATE_SETSID) . "\n"
         . 'updateStatusScript=' . escapeshellarg(__DIR__ . '/update-status.php') . "\n"
         . 'auditLog=' . escapeshellarg(AUDIT_LOG) . "\n"
@@ -3130,10 +3179,18 @@ function externalUpdateJobScript(array $job): string
         . 'run_compose() {' . "\n"
         . '  "$dockerBin" compose --project-name "$project" --project-directory "$workingDir"' . $fileArgs . ' "$@"' . "\n"
         . '}' . "\n"
+        . 'run_compose_pull() {' . "\n"
+        . '  "$timeoutBin" -k 30 ' . DOCKER_PULL_TIMEOUT_SEC . ' "$dockerBin" compose --project-name "$project" --project-directory "$workingDir"' . $fileArgs . ' pull' . "\n"
+        . '}' . "\n"
         . 'ec=0' . "\n"
         . 'if ! assert_identity; then ec=75; fi' . "\n"
         . 'echo "[$(date +%H:%M:%S)] 更新外部 Compose 项目 $project(锚点 $name)"' . "\n"
-        . 'if [ "$ec" -eq 0 ]; then echo; echo "== Compose pull =="; run_compose pull || ec=$?; fi' . "\n"
+        . 'if [ "$ec" -eq 0 ]; then' . "\n"
+        . '  echo; echo "== Compose pull =="; run_compose_pull || {' . "\n"
+        . '    ec=$?; if [ "$ec" -eq 124 ] || [ "$ec" -eq 137 ]; then' . "\n"
+        . '      echo "!! 镜像拉取超过 30 分钟，已停止本次更新；旧容器未重建。请检查宿主访问镜像仓库的网络、DNS 或代理后重试。";' . "\n"
+        . '    fi;' . "\n"
+        . '  }; fi' . "\n"
         . 'if [ "$ec" -eq 0 ]; then assert_identity || ec=75; fi' . "\n"
         . 'if [ "$ec" -eq 0 ]; then echo; echo "== Compose up =="; run_compose up -d --build --force-recreate || ec=$?; fi' . "\n"
         . 'if [ "$ec" -eq 0 ]; then echo; echo "== 更新完成,正在刷新更新徽章 =="; '
@@ -3148,6 +3205,7 @@ function externalUpdateJobScript(array $job): string
 function runExternalUpdateAsync(array $spec, string $requestId): array
 {
     if (!is_executable(DOCKER_UPDATE_SETSID)) fail(503, '宿主缺少 setsid,无法安全跟踪更新任务');
+    if (!is_executable(DOCKER_UPDATE_TIMEOUT)) fail(503, '宿主缺少 timeout,无法保护镜像拉取任务');
     $project = (string) $spec['project'];
     $name = (string) $spec['name'];
     $dir = EXTERNAL_UPDATE_DIR . '/' . $project;

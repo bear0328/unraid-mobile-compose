@@ -2,6 +2,57 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (224)] - 2026-12-22
+
+### Added
+
+- Show the actual container update stage—pulling, recreating, or finishing—for standalone containers, batch updates, external Compose projects, and compose.manager stacks
+- Warn after repeated progress-connection failures and automatically reattach to the original host task without replaying the update request; explain when a pull has had no new log output for 45 seconds
+- Add actionable Unraid DNS, Docker proxy, and registry-mirror guidance for TLS, DNS, timeout, reset, EOF, and rate-limit failures during image pulls
+
+## [2026.12.22.1] - 2026-12-22
+
+### Changed
+
+- Protect standalone container, external Compose, and compose.manager image pulls with a 30-minute overall timeout; a timed-out or failed pull never proceeds to recreation, leaving the old container unchanged
+- Ignore stale update-cache entries for deleted containers and trust matching cached local/remote digests, preventing false update badges while preserving real-update detection and read-only status queries
+- Paired with TestFlight 2.0.0 (224); Docker/Web remain v1.7.16
+
+## [TestFlight 2.0.0 (223)] - 2026-12-19
+
+### Fixed
+
+- Align the episode target title with the primary play button's centerline when no resume position exists, rather than centering across the row including the More button; add a coordinate-based UI regression
+- Preserve movie and series backdrop aspect ratios and display them fully centered instead of cropping people or artwork in fill mode; poster and episode thumbnail behavior remains unchanged
+
+## [TestFlight 2.0.0 (222)] - 2026-12-19
+
+### Changed
+
+- Center episode resume titles, playback progress, remaining time, and ratings; make the play target more legible, remove its duplicate title when resume progress is present, and keep long overviews left-aligned
+- Hide the floating tab bar in movie and series details and restore it on return to Media Center; add UI regressions for duplicate text, tab-bar visibility, and detail navigation
+
+## [TestFlight 2.0.0 (221)] - 2026-12-19
+
+### Added
+
+- Add a season dropdown, five-episode range controls, and horizontally scrollable episode cards to series details, with two columns on iPhone and three on iPad
+- Show episode numbers, NFO titles, overviews, real ratings, watched state, and playback progress; tapping a card now starts playback through the existing player instead of opening a separate episode detail page
+
+### Changed
+
+- Unify movie and series details around centered backdrops, titles, overviews, ratings, and cast, with media information moved to the bottom of the page
+- Read `CommunityRating` and `CriticRating` in media lists and only show ratings actually returned by the server
+- Add in-memory movie and multi-season demos, episode-range unit tests, and UI automation for season/range switching, movie media information, and direct episode playback
+
+## [TestFlight 2.0.0 (219)] - 2026-12-19
+
+### Fixed
+
+- List Emby `Movie` / `Series` metadata items in movie and TV libraries instead of displaying `Folder` directory names; titles now come from each item's NFO metadata
+- Restrict season and episode queries to `Season` / `Episode` items so every episode uses its own NFO title with the existing `S01E01 · title` presentation
+- Isolate the old folder-list caches from the new metadata-item lists
+
 ## [2026.12.18.3] - 2026-12-18
 
 ### Changed

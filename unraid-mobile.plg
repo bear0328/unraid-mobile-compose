@@ -2,7 +2,7 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name "unraid-mobile">
 <!ENTITY author "bear0328">
-<!ENTITY version "2026.12.18.3">
+<!ENTITY version "2026.12.22.1">
 <!ENTITY dockerVersion "1.7.16">
 <!ENTITY launch "Settings/UnraidMobile">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/unraid-mobile.plg">
@@ -10,8 +10,8 @@
 <!ENTITY emhttpPATH "/usr/local/emhttp/plugins">
 <!ENTITY emhttpLOC "&emhttpPATH;/&name;">
 <!ENTITY packagefile "&name;-&version;.tar.gz">
-<!ENTITY packageURL "https://github.com/bear0328/unraid-mobile-compose/releases/download/v2026.12.18.3/unraid-mobile-2026.12.18.3.tar.gz">
-<!ENTITY packageSHA256 "deb8607f1df0d3da1f512edc4729f50e1c8f52389823ed3d60741daa9c166b37">
+<!ENTITY packageURL "https://github.com/bear0328/unraid-mobile-compose/releases/download/v2026.12.22.1/unraid-mobile-2026.12.22.1.tar.gz">
+<!ENTITY packageSHA256 "b0fd0a13a0f069fab03e3a7550d57a375054db6b232a76a0ab3706d7eb19087a">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;"
         pluginURL="&pluginURL;" icon="unraid-mobile.png" min="7.2.0"
