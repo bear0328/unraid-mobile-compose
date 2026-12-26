@@ -104,7 +104,7 @@ declare(strict_types=1);
  */
 
 // 与 package.json 同步；capabilities 报告当前执行的宿主后端版本,不能据此推断容器镜像版本。
-const APP_VERSION = '1.7.16';
+const APP_VERSION = '1.7.17';
 const PROJECTS_DIR = '/boot/config/plugins/compose.manager/projects';
 // 【续 49.2 2026-07-19】key 文件挪到 flash 盘统一路径 — 消灭最后一个 per-user 路径
 // (appdata 目录名因用户/容器名而异,/boot/config 全 unRAID 一致,api.php 由此零参数化)
@@ -1416,6 +1416,18 @@ function readImageUpdateMetadata(): array
     return ['updates' => readImageUpdates(), 'metadataSupported' => true] + readImageUpdateScanStatus();
 }
 
+/** 缺 tag 补 :latest；Registry 带端口（host:5000/repo）的冒号不在最后一段，digest 引用不追加 tag。 */
+function imageRefWithDefaultTag(string $image): string
+{
+    $image = trim($image);
+    if ($image === '' || str_contains($image, '@')) {
+        return $image;
+    }
+    $slash = strrpos($image, '/');
+    $last = $slash === false ? $image : substr($image, $slash + 1);
+    return str_contains($last, ':') ? $image : $image . ':latest';
+}
+
 /**
  * 有更新的镜像 ref 列表:合并 webGui 主缓存与当前容器镜像的补充缓存。
  * 新鲜补扫的远端 digest 优先,主缓存用于补扫缺失或失败时的回退。
@@ -1469,7 +1481,7 @@ function readImageUpdates(): array
                 || preg_match('/^[a-f0-9]{12,64}$/i', $image)) {
                 continue;
             }
-            $key = str_contains($image, ':') ? $image : $image . ':latest';
+            $key = imageRefWithDefaultTag($image);
             if (!str_contains($key, '/')) {
                 $key = 'library/' . $key;
             }
@@ -3876,7 +3888,8 @@ function editCommand(string $xmlPath, bool $start): string
     if (!is_string($command) || !str_contains($command, '/docker create ')) {
         throw new RuntimeException('官方 xmlToCommand 未生成有效的 docker create 命令');
     }
-    return $start ? str_replace('/docker create ', '/docker run -d ', $command) : $command;
+    // 只替换生成命令首处的 /docker create，避免误改 PostArgs/环境变量中同名子串。
+    return $start ? (string) preg_replace('#/docker create #', '/docker run -d ', $command, 1) : $command;
 }
 
 function editTemplateXml(string $path, ?string $expectedRevision = null): SimpleXMLElement
@@ -5773,18 +5786,36 @@ function runDiskWake(): array
         // 命令提交与状态等待共享 30 秒总预算。emcmd 在起转期间会阻塞,
         // 串行提交会把后面的盘挤出等待窗口(HDD 起转 10~20 秒,4 盘串行曾把
         // 后 2 块误报为失败),故所有目标盘并行后台下发,再统一等盘态。
+        // 注意:直接 exec('... &') 的外层 shell 立即返回 0,永远捕获不到 emcmd 失败。
+        // 改为每盘子 shell 把真实退出码写 rc 文件、stderr 写 err 文件;非 0 退出立即
+        // 记入 failures 并移出等待集合,不再把命令失败误报成「仍在起转」而空等超时。
+        $wakeTmpDir = rtrim(sys_get_temp_dir(), '/') . '/unraid-mobile-diskwake-'
+            . getmypid() . '-' . bin2hex(random_bytes(4));
+        if (!@mkdir($wakeTmpDir, 0700)) {
+            audit('diskwake', '-', 'fail');
+            @flock($lock, LOCK_UN);
+            @fclose($lock);
+            fail(503, '无法创建唤醒临时目录');
+        }
+        $rcFiles = [];
+        $errFiles = [];
+        foreach ($targets as $index => $target) {
+            $rcFiles[$target['name']] = $wakeTmpDir . '/rc-' . $index;
+            $errFiles[$target['name']] = $wakeTmpDir . '/err-' . $index;
+        }
+
         $deadline = time() + DISK_WAKE_WAIT_SEC;
         $failures = [];
+        $failedNames = [];
+        $submitted = [];
         foreach ($targets as $target) {
             $name = $target['name'];
+            $cmd = '(' . PATH_ENV . ' ' . EMCMD . ' cmdSpinup=' . escapeshellarg($name)
+                . ' >' . escapeshellarg($errFiles[$name]) . ' 2>&1; printf "%s" "$?" > '
+                . escapeshellarg($rcFiles[$name]) . ') >/dev/null 2>&1 &';
             $out = [];
             $code = 1;
-            @exec(
-                PATH_ENV . ' ' . EMCMD . ' cmdSpinup=' . escapeshellarg($name)
-                . ' >/dev/null 2>&1 &',
-                $out,
-                $code
-            );
+            @exec($cmd, $out, $code);
             if ($code !== 0) {
                 $failures[] = [
                     'name' => $name,
@@ -5792,6 +5823,9 @@ function runDiskWake(): array
                     'exitCode' => $code,
                     'error' => 'emcmd 提交失败',
                 ];
+                $failedNames[$name] = true;
+            } else {
+                $submitted[$name] = $target;
             }
         }
 
@@ -5799,28 +5833,65 @@ function runDiskWake(): array
         $woken = [];
         $pending = [];
         $timedOut = false;
-        while (true) {
-            $fresh = readDiskStateIni();
-            if ($fresh !== null) {
-                $spun = diskSpinState($fresh);
-            }
-            $woken = [];
-            $pending = [];
-            foreach ($targets as $target) {
-                if (!empty($spun[$target['name']])) {
-                    $woken[] = $target['name'];
-                } else {
-                    $pending[] = $target['name'];
+        try {
+            while (true) {
+                $fresh = readDiskStateIni();
+                // 瞬态读失败沿用上一轮已知盘态,不把已确认起转的盘打回 pending
+                if ($fresh !== null) {
+                    $spun = diskSpinState($fresh);
                 }
+                foreach ($submitted as $name => $target) {
+                    $rcFile = $rcFiles[$name];
+                    if (!@is_file($rcFile)) {
+                        continue;
+                    }
+                    $raw = trim((string) @file_get_contents($rcFile));
+                    if ($raw === '' || !ctype_digit($raw)) {
+                        continue; // 文件已建但内容未写完,下一轮再读
+                    }
+                    unset($submitted[$name]);
+                    if ((int) $raw !== 0) {
+                        $err = trim((string) @file_get_contents($errFiles[$name]));
+                        $failures[] = [
+                            'name' => $name,
+                            'device' => $target['device'],
+                            'exitCode' => (int) $raw,
+                            'error' => $err !== '' ? mb_substr($err, 0, 120) : 'emcmd 退出码 ' . (int) $raw,
+                        ];
+                        $failedNames[$name] = true;
+                    }
+                }
+
+                $woken = [];
+                $pending = [];
+                foreach ($targets as $target) {
+                    $name = $target['name'];
+                    if (isset($failedNames[$name])) {
+                        continue;
+                    }
+                    if (!empty($spun[$name])) {
+                        $woken[] = $name;
+                    } else {
+                        $pending[] = $name;
+                    }
+                }
+                if ($pending === []) {
+                    break;
+                }
+                if (time() >= $deadline) {
+                    $timedOut = true;
+                    break;
+                }
+                sleep(1);
             }
-            if ($pending === []) {
-                break;
+        } finally {
+            foreach ($rcFiles as $file) {
+                @unlink($file);
             }
-            if (time() >= $deadline) {
-                $timedOut = true;
-                break;
+            foreach ($errFiles as $file) {
+                @unlink($file);
             }
-            sleep(1);
+            @rmdir($wakeTmpDir);
         }
 
         // 起转慢不等于失败:等待结束仍未起转的盘留在 pending(前端提示「仍在起转」),
@@ -6015,12 +6086,13 @@ function indexHour(): int
     return 3;
 }
 
-/** 注册/摘除索引 cron:优先调 register 脚本(install 脚本/go 钩子共用同一份逻辑);脚本缺失(旧安装)内联兜底 */
-function refreshIndexCron(): void
+/** 注册/摘除索引 cron:优先调 register 脚本(install 脚本/go 钩子共用同一份逻辑);脚本缺失(旧安装)内联兜底。
+ * 返回 crontab 是否写入成功，供调用方在失败时回滚配置，不再静默吞失败。 */
+function refreshIndexCron(): bool
 {
     if (is_file(INDEX_CRON_REGISTER)) {
-        @shell_exec(PATH_ENV . ' sh ' . escapeshellarg(INDEX_CRON_REGISTER) . ' >/dev/null 2>&1');
-        return;
+        exec(PATH_ENV . ' sh ' . escapeshellarg(INDEX_CRON_REGISTER) . ' >/dev/null 2>&1', $registerOutput, $registerCode);
+        return $registerCode === 0;
     }
     $ownCron = 'grep -v -e ' . escapeshellarg(INDEX_BUILDER) . ' -e ' . escapeshellarg('# unraid-mobile 文件索引');
     if (is_file(INDEX_ENABLED_FLAG)) {
@@ -6030,10 +6102,11 @@ function refreshIndexCron(): void
     } else {
         $cmd = 'crontab -l 2>/dev/null | ' . $ownCron . ' | crontab -';
     }
-    @shell_exec(PATH_ENV . ' sh -c ' . escapeshellarg($cmd));
+    exec(PATH_ENV . ' sh -c ' . escapeshellarg($cmd), $cronOutput, $cronCode);
+    return $cronCode === 0;
 }
 
-/** 【续 124/125】索引配置:enabled = 每日自动构建开关(写/删 flag,【续 130】只管 cron)+ hour 定时整点(0-23);改完统一刷新 cron;enable 且无索引时后台补建 */
+/** 【续 124/125】索引配置:enabled = 每日自动构建开关(写/删 flag,【续 130】只管 cron)+ hour 定时整点(0-23);先全量校验再写,失败整体回滚并刷新 cron */
 function setIndexConfig(array $body): array
 {
     $hasEnabled = array_key_exists('enabled', $body);
@@ -6043,32 +6116,73 @@ function setIndexConfig(array $body): array
     }
     $enabled = null;
     if ($hasEnabled) {
-        $enabled = (string) $body['enabled'];
+        if (!is_string($body['enabled'])) {
+            fail(400, 'enabled 必须是字符串 "true" 或 "false"');
+        }
+        $enabled = $body['enabled'];
         if ($enabled !== 'true' && $enabled !== 'false') {
             fail(400, 'enabled 必须是 "true" 或 "false"');
-        }
-        if ($enabled === 'true') {
-            if (@file_put_contents(INDEX_ENABLED_FLAG, date('c')) === false) {
-                fail(500, 'flag 写入失败');
-            }
-        } else {
-            @unlink(INDEX_ENABLED_FLAG);
         }
     }
     $hour = null;
     if ($hasHour) {
+        // 先排除 bool/array/object:PHP 中 (string)true === "1"，会绕过整数正则把 hour 写成 1。
+        if (is_bool($body['hour']) || (!is_int($body['hour']) && !is_string($body['hour']))) {
+            fail(400, 'hour 必须是 0-23 的整数');
+        }
         $raw = (string) $body['hour'];
         if (!preg_match('/^\d{1,2}$/', $raw) || (int) $raw > 23) {
             fail(400, 'hour 必须是 0-23 的整数');
         }
         $hour = (int) $raw;
-        if (@file_put_contents(INDEX_HOUR_FILE, (string) $hour) === false) {
+    }
+
+    // 写前快照；任何一步失败或 cron 刷新失败都恢复原 flag/hour 并恢复 cron。
+    $hadFlag = is_file(INDEX_ENABLED_FLAG);
+    $oldFlag = $hadFlag ? @file_get_contents(INDEX_ENABLED_FLAG) : false;
+    $hadHour = is_file(INDEX_HOUR_FILE);
+    $oldHour = $hadHour ? @file_get_contents(INDEX_HOUR_FILE) : false;
+    if (($hadFlag && !is_string($oldFlag)) || ($hadHour && !is_string($oldHour))) {
+        // 原配置读不出来时不得继续写再靠回滚猜旧值（回滚分支无法区分原值与读取失败）。
+        fail(500, '原索引配置读取失败，已中止修改');
+    }
+    $rollback = static function () use ($hadFlag, $oldFlag, $hadHour, $oldHour): void {
+        if ($hadFlag && is_string($oldFlag)) {
+            @file_put_contents(INDEX_ENABLED_FLAG, $oldFlag, LOCK_EX);
+        } else {
+            @unlink(INDEX_ENABLED_FLAG);
+        }
+        if ($hadHour && is_string($oldHour)) {
+            @file_put_contents(INDEX_HOUR_FILE, $oldHour, LOCK_EX);
+        } else {
+            @unlink(INDEX_HOUR_FILE);
+        }
+        refreshIndexCron();
+    };
+
+    if ($enabled !== null) {
+        if ($enabled === 'true') {
+            if (@file_put_contents(INDEX_ENABLED_FLAG, date('c'), LOCK_EX) === false) {
+                $rollback();
+                fail(500, 'flag 写入失败');
+            }
+        } elseif (is_file(INDEX_ENABLED_FLAG) && !@unlink(INDEX_ENABLED_FLAG)) {
+            $rollback();
+            fail(500, 'flag 删除失败');
+        }
+    }
+    if ($hour !== null) {
+        if (@file_put_contents(INDEX_HOUR_FILE, (string) $hour, LOCK_EX) === false) {
+            $rollback();
             fail(500, 'hour 写入失败');
         }
     }
-    refreshIndexCron();
-    // 启用时还没有索引 → 后台补建一次(会唤盘,audit 在 reindex 语义里已覆盖)
-    if ($enabled === 'true' && !is_file(INDEX_FILE) && is_file(INDEX_BUILDER)) {
+    if (!refreshIndexCron()) {
+        $rollback();
+        fail(500, '索引 cron 刷新失败，已恢复原设置');
+    }
+    // 启用时还没有索引且当前未在构建 → 后台补建一次(会唤盘,audit 在 reindex 语义里已覆盖)
+    if ($enabled === 'true' && !is_file(INDEX_FILE) && is_file(INDEX_BUILDER) && !indexBuildLockValid()) {
         exec(PATH_ENV . ' nohup sh ' . escapeshellarg(INDEX_BUILDER) . ' > /dev/null 2>&1 &');
     }
     $detail = trim(($enabled !== null ? "enabled=$enabled " : '') . ($hour !== null ? "hour=$hour" : ''));

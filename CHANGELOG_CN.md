@@ -2,6 +2,45 @@
 
 本文件记录项目的所有重要变更,格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [TestFlight 2.0.0(227)] - 2026-12-26
+
+### 修复
+
+- 设置：分离索引写纪元与读请求序号，并发读不再卡死 `busy` 或覆盖新写入；日志/插件首载取消不再误置已加载或写错误/刷新时间，设置根页插件摘要随换服刷新；备份口令加密长度改用 UTF-16 码元与 Web 一致（解密端兼容原生旧字节数包并交由 GCM 认证），新口令先落钥匙串再上传，`URLError.cancelled` 映射为 `CancellationError`；License 解绑先验证删除钥匙串再清状态并在所有状态展示错误；宿主更新会话在同连接配置变更下保留，每个异步提交步骤后复核 serverID/API Key/URL；连接诊断每步检查服务器/revision/线路未变；强制单线路保存需本线路测试通过
+- 存储：恢复会话级首刷与取消补拉且不弹误报横幅；按真实 Nginx autoindex 列序（日期在前、大小在后，兼容旧序）解析并对齐目录尾斜杠；中英明确批量删除为彻底删除不可撤销；名称降序严格弱序与 `StorageRoot.isSupported` 校验加固
+- 容器：自启变量对齐 `DockerAutostartEntryInput`；提交被接受/完成后正确复位 `submitting`；`pollingPaused` 切后台只暂停本地 HTTP 查询不中断 Compose 拉取重建或批量链且不重放 mutation；镜像引用按末段补 `:latest`
+- 总览：后台 `emcmd` 唤盘失败透传退出码与 stderr；实时快拍失败可见性、旧网络速率补拉与采样退避/取消代际保护
+- 配套 Docker/Web v1.7.17 与宿主插件 v2026.12.26.1
+
+## [2026.12.26.1] - 2026-12-26
+
+### 修复
+
+- `indexcfg` 写文件前完整校验 `enabled`/`hour`，写前快照原开关/整点（原文件不可读直接 500 中止），任一写入或 `refreshIndexCron` 失败回滚开关/整点并重刷 cron；`refreshIndexCron` 返回真实命令退出码；启用补建索引同时检查 `!indexBuildLockValid()`
+- `register-index-cron.sh` 单次读 `crontab -l` 到临时文件、单次 `crontab -` 写回；非零退出且非「无 crontab」文案时不调用 `crontab -` 保护用户原 cron；POSIX 循环去前导零修复 `08`/`09` 八进制解析失败
+- `update-file-index.sh` 原子 `ln` 候选锁（区分文件系统错误与锁占用、空 stale 锁复核后自愈、清理次数有上限），在管道外写状态文件记录 `find`/`timeout` 真实退出码，非零扫描绝不覆盖有效索引与 meta，`-mindepth 1` 排除根条目，meta 先写临时文件再统一 `mv`
+- 后端：`runDiskWake` 捕获后台 `emcmd` 退出码与 stderr；自启 GraphQL 变量对齐 `DockerAutostartEntryInput(id/autoStart/wait)`；镜像引用按路径末段补 `:latest`（保留私有仓库端口），`docker create` 只替换首处镜像名
+- 清单 `dockerVersion` 为 `1.7.17`；更新宿主插件应用后端修复，更新 Docker 容器至 v1.7.17 应用 Web 与入口脚本修复
+
+## [1.7.17] - 2026-12-26
+
+### 修复
+
+- 后端 `compose-api`（镜像与插件同步打包）：`indexcfg` 原子校验回滚与 cron 退出码透传、安全 `crontab` 读写与前导零规范化、`update-file-index.sh` 原子锁与真实 `find` 退出码失败保护、`runDiskWake` 真实退出码/stderr、自启 GraphQL 输入对齐与带端口私有仓库 `:latest` 规范化
+- `scripts/docker-entrypoint.sh` 读取挂载点最后一条 mountinfo 生效选项并按 ID 去重自定义存储根
+- Web `parseAutoindex` 按真实 Nginx autoindex 列序（日期在前、大小在后，兼容旧序）解析并从解码 `href` 末段取完整名称，修复长名截断导致的移动/拷贝/重命名/下载名错及大小排序/磁盘扫描异常，统一目录 basePath 尾斜杠；设置页 `IndexSection` 拆分状态/写序号与同步 `busyRef`，手动重建见到 `building`（或 30 秒兜底）才清重建态，重建确认后复核当前服务器未变
+- 构建/依赖链安全升级（Vite、Vitest、Capacitor assets 与传递依赖 overrides）使完整 `npm audit` 清零
+
+## [TestFlight 2.0.0(226)] - 2026-12-26
+
+### 变更
+
+- 统一原生总览、容器、存储与设置页的视觉层级：彩色图标块、图标分组头与内嵌圆角分组列表（包含 225 构建的总览概览卡、默认折叠与趋势图刻度改造）
+- 容器页：概览与更新检查合并为一张概览卡，统计磁贴用于筛选，容器行改为带状态圆点与更新标记的分组圆角行
+- 存储页：右上角下拉菜单改为顶部共享/硬盘分段胶囊；概览按互斥分类统计数量（不跨共享累加字节），硬盘按校验/数据/缓存/启动分组并清晰展示容量条与温度
+- 设置页：新增当前服务器概览卡（线路说明、地址显隐与三个快捷磁贴），列表行统一彩色图标与状态胶囊，原有深链、删除与无障碍标签保持不变
+- 仅原生 TestFlight 发布；宿主插件保持 v2026.12.22.2，Docker/Web 保持 v1.7.16
+
 ## [TestFlight 2.0.0(224)] - 2026-12-22
 
 ### 新增

@@ -2,6 +2,46 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (227)] - 2026-12-26
+
+### Fixed
+
+- Settings: separate index write and load epochs so concurrent reads never deadlock `busy` or overwrite newer writes; cancelled first loads in Logs/Plugins no longer mark state loaded or write error/refresh timestamps, and the Settings plugin summary refreshes on server switch; backup passphrase minimum length uses UTF-16 code units on encryption to match Web while decryption accepts legacy native byte-counted packages (GCM authenticated), new passphrases are persisted to Keychain before upload, and `URLError.cancelled` maps to `CancellationError`; License unbind verifies Keychain deletion before clearing state and surfaces errors in every state; host update sessions are kept across same-connection config revisions and validate serverID/API key/URL after every async submission step; connection diagnosis guards each step against server/revision/route changes; forced single-route server saves require that route's own passed tests
+- Storage: restore session-scoped first load with cancellation-aware retry and no false error banner; align native autoindex parsing with real Nginx column order (date before size, legacy order tolerated) and directory trailing slashes; state batch delete is permanent and irreversible in both languages; strict weak ordering for descending name sort and hardened `StorageRoot.isSupported`
+- Containers: align autostart mutation variables with `DockerAutostartEntryInput`; reset `submitting` on accepted/finished updates; `pollingPaused` pauses local HTTP polling in background without aborting Compose pull→rebuild or batch chains, with run tokens and no mutation replay; normalize image refs with `:latest` on the last path segment
+- Dashboard: propagate background `emcmd` wake failures with stderr; live snapshot failure visibility, legacy network rate refetch, sampler backoff and cancellation generation guards
+- Paired with Docker/Web v1.7.17 and host plugin v2026.12.26.1
+
+## [2026.12.26.1] - 2026-12-26
+
+### Fixed
+
+- `indexcfg` validates `enabled` and `hour` completely before touching files, snapshots existing flag/hour (aborting 500 if an existing file is unreadable) and rolls back flag/hour plus cron registration on any write or `refreshIndexCron` failure; `refreshIndexCron` returns the real command exit status; auto-build on enable also checks `!indexBuildLockValid()`
+- `register-index-cron.sh` reads `crontab -l` once into a temp file and writes `crontab -` once; non-zero `crontab -l` without a "no crontab" message aborts without touching the user's crontab; strips leading zeros with a POSIX loop so `08`/`09` no longer fail `printf %d` octal parsing
+- `update-file-index.sh` uses atomic `ln` candidate locking (distinguishes filesystem errors from busy locks, self-heals empty stale locks after recheck, bounds cleanup attempts), writes `find`/`timeout` real status to a status file outside the pipeline so nonzero scans never overwrite a valid index or meta, excludes the root entry via `-mindepth 1`, and stages meta in a temp file before final `mv`
+- Backend: `runDiskWake` captures background `emcmd` exit code and stderr; autostart GraphQL variables match `DockerAutostartEntryInput(id/autoStart/wait)`; image refs append `:latest` on the last path segment (ports in registry host preserved) and `docker create` replaces the image token only once
+- Manifest `dockerVersion` is `1.7.17`; host plugin update applies backend fixes, Docker container update to v1.7.17 applies Web and entrypoint fixes
+
+## [1.7.17] - 2026-12-26
+
+### Fixed
+
+- Backend `compose-api` (bundled in image and plugin): atomic `indexcfg` validation/rollback with cron status propagation, safe `crontab` read/write handling and POSIX hour normalization, failure-safe `update-file-index.sh` with atomic locks and real `find` exit codes, real `runDiskWake` exit/stderr reporting, GraphQL autostart input alignment, and `:latest` normalization for registry hosts with ports
+- `scripts/docker-entrypoint.sh` reads the last mountinfo entry for a mount point's effective options and deduplicates custom storage roots by ID
+- Web `parseAutoindex` parses real Nginx autoindex column order (date then size, legacy fallback) and derives `name` from the decoded `href` last segment, fixing truncated long filenames in move/copy/rename/download and size sorting/disk scanning; directory base path trailing slash normalized
+- Web Settings `IndexSection` separates status and mutation sequences with a synchronous `busyRef`, requires observing `building` (or a 30s fallback) before clearing manual rebuild state, and re-checks the active server after the rebuild confirmation dialog
+- Build/dependency toolchain security updates (Vite, Vitest, Capacitor assets and transitive overrides) bring full `npm audit` to zero
+
+## [TestFlight 2.0.0 (226)] - 2026-12-26
+
+### Changed
+
+- Unify native visual hierarchy across Dashboard, Containers, Storage, and Settings with colored icon badges, icon group headers, and inset rounded list cards (includes build 225's Dashboard summary cards, default-collapsed cards, and fixed-scale trend axis work)
+- Containers: merge overview and update-check into one summary card, use selectable summary tiles for filtering, and render container rows as grouped rounded cards with status dots and update indicators
+- Storage: replace the toolbar menu with a top segmented Shares/Disks switch, add mutually exclusive summary tiles without summing bytes across shares, group disks by Parity/Data/Cache/Boot, and show the full capacity bar and temperature clearly
+- Settings: add a current-server hero card with route caption, masked/visible URL bar, and three quick-action tiles; restyle rows with colored icon badges and status capsules while keeping existing deep links, deletion, and accessibility labels
+- Native TestFlight release only; host plugin stays v2026.12.22.2 and Docker/Web stay v1.7.16
+
 ## [TestFlight 2.0.0 (224)] - 2026-12-22
 
 ### Added

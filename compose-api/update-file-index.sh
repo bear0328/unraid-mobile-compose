@@ -3,43 +3,85 @@
 # find /mnt/user 会唤醒休眠盘 —— 所以只在计划时段/用户显式触发时跑;
 # 产物落 /mnt/cache(SSD 常转),搜索时只读索引文件,阵列休眠盘零接触。
 # 用法: update-file-index.sh
-# 安装: install-compose-api.sh 拷到 /boot/config/plugins/unraid-mobile/ 并经 go 钩子注册 cron
+# 安装: install-compose-api.sh 拷到插件目录并注册 cron
 set -u
 
-# 产物落 prod 容器的 appdata 目录(物理在 cache 池,SSD 常转),搜索时只读索引文件,阵列休眠盘零接触。
-INDEX_DIR="/mnt/cache/appdata/unraid-mobile"
+INDEX_DIR="${UNRAID_MOBILE_INDEX_DIR:-/mnt/cache/appdata/unraid-mobile}"
 INDEX_FILE="${INDEX_DIR}/file-index.tsv"
 TMP_FILE="${INDEX_FILE}.tmp.$$"
+STATUS_FILE="${INDEX_DIR}/.index-scan-rc.$$"
+META_TMP="${INDEX_FILE}.meta.tmp.$$"
 LOCK_FILE="${INDEX_DIR}/.index-building"
+CANDIDATE="${INDEX_DIR}/.index-building.candidate.$$"
 
-mkdir -p "$INDEX_DIR"
+mkdir -p "$INDEX_DIR" || exit 1
 
-# 防并发(cron 与手动 reindex 撞车):锁已存在、对应进程还活着且确为构建脚本才退出;
-# 进程不在或 PID 已被复用 = stale 锁(异常中断残留),清掉后继续,不清理会让并发保护变永久自锁
-if [ -f "$LOCK_FILE" ]; then
+cleanup() {
+    # 只删自己 PID 持有的锁，避免 stale 锁被接管后误删后继构建的锁。
+    if [ -f "$LOCK_FILE" ] && [ "$(cat "$LOCK_FILE" 2>/dev/null || echo '')" = "$$" ]; then
+        rm -f "$LOCK_FILE"
+    fi
+    rm -f "$CANDIDATE" "$TMP_FILE" "$STATUS_FILE" "$META_TMP"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM
+
+# 硬链接原子建锁：candidate 先写完整 PID 再 ln 到锁路径，避免并发检查-写入竞争和空锁窗口。
+echo $$ > "$CANDIDATE" || exit 1
+attempt=0
+while ! ln "$CANDIDATE" "$LOCK_FILE" 2>/dev/null; do
+    # 锁文件不存在却 ln 失败 = 权限/只读文件系统等真实错误，绝不能当成 busy 静默 exit 0。
+    if [ ! -f "$LOCK_FILE" ]; then
+        echo "index lock create failed (filesystem error)" >&2
+        exit 1
+    fi
     old_pid=$(cat "$LOCK_FILE" 2>/dev/null || echo '')
     if [ -n "$old_pid" ] && [ -d "/proc/$old_pid" ] \
         && tr '\0' ' ' < "/proc/$old_pid/cmdline" 2>/dev/null | grep -q 'update-file-index.sh'; then
         echo "index build already running (pid $old_pid), skip" >&2
         exit 0
     fi
-    rm -f "$LOCK_FILE" "${INDEX_FILE}.tmp.${old_pid}"
-fi
-echo $$ > "$LOCK_FILE"
-trap 'rm -f "$LOCK_FILE" "$TMP_FILE"' EXIT INT TERM
+    attempt=$((attempt + 1))
+    if [ "$attempt" -gt 4 ]; then
+        echo "index build lock acquisition failed after cleanup attempts" >&2
+        exit 1
+    fi
+    if [ -z "$old_pid" ]; then
+        # 旧版本非原子 echo > lock 异常中断遗留的空锁：等 1 秒确认仍为空后清除自愈。
+        sleep 1
+        if [ -f "$LOCK_FILE" ] && [ -z "$(cat "$LOCK_FILE" 2>/dev/null || echo '')" ]; then
+            rm -f "$LOCK_FILE"
+        fi
+    elif [ "$(cat "$LOCK_FILE" 2>/dev/null || echo '')" = "$old_pid" ]; then
+        # 确认锁内容未被其他进程更新后再清 stale 锁。
+        rm -f "$LOCK_FILE" "${INDEX_FILE}.tmp.${old_pid}"
+    fi
+done
+rm -f "$CANDIDATE"
 
-# %p\t%y:打印完整路径 + 类型(d/f/l…),再 sed 剥掉 /mnt/user 前缀,与 api.php searchFiles 的解析格式一致
-# 【续 124 修复】顶层软链份额(strm/appdata/isos 等 cache-only 份额在 /mnt/user 里是 -> ../cache/* 的软链)
-# find 默认不跟随软链,整棵树会漏;每个顶层软链单独一次 find -H 跟随(只跟命令行指定的这层,
-# 不跟深层内层软链,防逃逸/环路;份额名含空格也安全)
-{
-    timeout 600 find /mnt/user -path /mnt/user/.trash -prune -o -printf '%p\t%y\n' 2>/dev/null
+# find 退出码必须脱离管道单独收集：POSIX `find | sed` 只返回 sed 的退出码，
+# find 超时被杀或中途 IO 失败但已输出部分内容时，残缺结果会冒充成功覆盖完整旧索引。
+# 用子 shell 跑 find 并把真实 rc 写状态文件（stdout 仍走 sed 流式处理，不落两份全量文件）；
+# 外层 sh 会等管道两侧子 shell 与 sed 都结束后再读状态文件。
+(
+    rc=0
+    timeout 600 find /mnt/user -mindepth 1 -path /mnt/user/.trash -prune -o -printf '%p\t%y\n' 2>/dev/null || rc=$?
     for e in /mnt/user/* /mnt/user/.[!.]*; do
         [ "$e" = /mnt/user/.trash ] && continue
         [ -L "$e" ] || continue
-        timeout 600 find -H "$e" -printf '%p\t%y\n' 2>/dev/null
+        timeout 600 find -H "$e" -printf '%p\t%y\n' 2>/dev/null || rc=$?
     done
-} | sed 's|^/mnt/user/\?||' > "$TMP_FILE"
+    echo "$rc" > "$STATUS_FILE" || exit 1
+) | sed 's|^/mnt/user/||' > "$TMP_FILE"
+find_rc=$(cat "$STATUS_FILE" 2>/dev/null || echo 1)
+case "$find_rc" in
+    ''|*[!0-9]*) find_rc=1 ;;
+esac
+
+if [ "$find_rc" -ne 0 ]; then
+    echo "index scan failed or timed out (rc=$find_rc), keep old index" >&2
+    exit 1
+fi
 
 # 全空(超时/异常)不覆盖旧索引,保留上次的可用副本
 if [ ! -s "$TMP_FILE" ]; then
@@ -47,11 +89,16 @@ if [ ! -s "$TMP_FILE" ]; then
     exit 1
 fi
 
-mv -f "$TMP_FILE" "$INDEX_FILE"
-chmod a+r "$INDEX_FILE"
-# 【续 124】sidecar meta:条数/构建时间/字节数,indexstatus 端点读它而不扫 142MB 主文件
-entries=$(wc -l < "$INDEX_FILE")
-size=$(wc -c < "$INDEX_FILE" | tr -d ' ')
-printf '{"entries":%s,"builtAt":%s,"sizeBytes":%s}\n' "$entries" "$(date +%s)" "$size" > "${INDEX_FILE}.meta"
-chmod a+r "${INDEX_FILE}.meta"
+# 【续 124】sidecar meta:条数/构建时间/字节数,indexstatus 读它而不扫大主文件。
+# 先在 TMP 上算好并写好 META_TMP，再依次原子替换主索引与 meta；任一步失败都返回非 0。
+entries=$(wc -l < "$TMP_FILE" | tr -d ' ')
+size=$(wc -c < "$TMP_FILE" | tr -d ' ')
+if ! (printf '{"entries":%s,"builtAt":%s,"sizeBytes":%s}\n' "$entries" "$(date +%s)" "$size" > "$META_TMP" \
+      && chmod a+r "$META_TMP"); then
+    echo "index meta write failed" >&2
+    exit 1
+fi
+mv -f "$TMP_FILE" "$INDEX_FILE" || exit 1
+chmod a+r "$INDEX_FILE" || exit 1
+mv -f "$META_TMP" "${INDEX_FILE}.meta" || exit 1
 echo "index updated: $entries entries"

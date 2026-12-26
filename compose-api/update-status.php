@@ -80,6 +80,18 @@ function writeImageScanStatus(string $path, array $status): void
     }
 }
 
+/** 缺 tag 补 :latest；Registry 带端口（host:5000/repo）按最后一段判断 tag，digest 引用不追加。 */
+function updateStatusImageRefWithDefaultTag(string $image): string
+{
+    $image = trim($image);
+    if ($image === '' || str_contains($image, '@')) {
+        return $image;
+    }
+    $slash = strrpos($image, '/');
+    $last = $slash === false ? $image : substr($image, $slash + 1);
+    return str_contains($last, ':') ? $image : $image . ':latest';
+}
+
 /** 把 buildx/Registry 错误归一为稳定原因码；detail 只作诊断，不作为 App 文案依据。 */
 function classifyImageUpdateFailure(int $exitCode, string $error, bool $invalidManifest = false): array
 {
@@ -146,7 +158,7 @@ function scanImageUpdates(
             if (preg_match('/^[a-f0-9]{12,64}$/i', $image)) {
                 continue;
             }
-            $key = str_contains($image, ':') ? $image : $image . ':latest';
+            $key = updateStatusImageRefWithDefaultTag($image);
             if (!str_contains($key, '/')) {
                 $key = 'library/' . $key;
             }
@@ -311,7 +323,7 @@ $changed = false;
 $currentDigests = [];
 foreach ($images as $img) {
     // 缓存文件 key 格式是 repo:tag(无 tag 补 :latest)
-    $key = str_contains($img, ':') ? $img : $img . ':latest';
+    $key = updateStatusImageRefWithDefaultTag($img);
     // 【续 112.1 2026-08-22】key 还要做 PHP ensureImageTag 同款归一化:无 '/' 的
     // Docker Hub 官方镜像补 library/ 前缀 —— 缓存由 reloadUpdateStatus 以
     // library/postgres:18 形式写入,之前拿 postgres:18 直接匹配永远落空,
