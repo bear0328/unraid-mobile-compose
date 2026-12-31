@@ -2,16 +2,16 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name "unraid-mobile">
 <!ENTITY author "bear0328">
-<!ENTITY version "2026.12.31.1">
-<!ENTITY dockerVersion "1.7.18">
+<!ENTITY version "2026.12.31.2">
+<!ENTITY dockerVersion "1.7.19">
 <!ENTITY launch "Settings/UnraidMobile">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/unraid-mobile.plg">
 <!ENTITY pluginLOC "/boot/config/plugins/&name;">
 <!ENTITY emhttpPATH "/usr/local/emhttp/plugins">
 <!ENTITY emhttpLOC "&emhttpPATH;/&name;">
 <!ENTITY packagefile "&name;-&version;.tar.gz">
-<!ENTITY packageURL "https://github.com/bear0328/unraid-mobile-compose/releases/download/v2026.12.31.1/unraid-mobile-2026.12.31.1.tar.gz">
-<!ENTITY packageSHA256 "2a47ce3ff096ed2d90b04cecf6b24c91949b46b202326ccd7f67264fbb6ac3a0">
+<!ENTITY packageURL "https://github.com/bear0328/unraid-mobile-compose/releases/download/v2026.12.31.2/unraid-mobile-2026.12.31.2.tar.gz">
+<!ENTITY packageSHA256 "2de79937a52cfcb0ae8104c3c406ad67660db63662b033c07fdd16f433b1915b">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;"
         pluginURL="&pluginURL;" icon="unraid-mobile.png" min="7.2.0"
@@ -19,9 +19,10 @@
         readme="https://github.com/bear0328/unraid-mobile-compose#readme">
 <CHANGES>
 ###&version;
-- Preserve existing cron jobs if the schedule cannot be read during uninstall or configuration.
-- Keep the previous file index on output failure and report the result of each rebuild.
-- Update Docker to v1.7.18 for the matching Web file manager fixes.
+- Preserve other scheduled jobs when the plugin is updated or removed.
+- Save daily indexing schedules without starting an immediate disk scan.
+- Improve GPU sampling and load container icons on demand.
+- Pair with Docker v1.7.19 for dashboard and file manager improvements.
 </CHANGES>
 
 <FILE Name="&pluginLOC;/&packagefile;">
@@ -47,6 +48,19 @@ if [ -x '&emhttpLOC;/uninstall.sh' ]; then
   bash '&emhttpLOC;/uninstall.sh'
 else
   set -e
+  exec 9&lt;"$(command -v crontab)"
+  if command -v flock >/dev/null 2>&amp;1; then
+    flock -w 10 9 || exit 1
+  else
+    php -r '
+        for ($i = 0; $i &lt; 100; $i++) {
+            if (flock(STDIN, LOCK_EX | LOCK_NB, $blocked)) exit(0);
+            if (!$blocked) exit(1);
+            usleep(100000);
+        }
+        exit(1);
+    ' &lt;&amp;9 || exit 1
+  fi
   cron_error=$(mktemp) || exit 1
   trap 'rm -f "$cron_error"' EXIT
   current=$(crontab -l 2>"$cron_error") || {
@@ -57,6 +71,8 @@ else
   if [ -n "$current" ]; then
     filtered=$(printf '%s\n' "$current" | awk '!index($0,"&emhttpLOC;/update-file-index.sh")')
     if [ "$filtered" != "$current" ]; then
+      latest=$(crontab -l) || exit 1
+      [ "$current" = "$latest" ] || exit 1
       if [ -n "$filtered" ]; then printf '%s\n' "$filtered"; fi | crontab -
     fi
   fi

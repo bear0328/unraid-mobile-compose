@@ -16,6 +16,35 @@ CANDIDATE="${INDEX_DIR}/.index-building.candidate.$$"
 
 mkdir -p "$INDEX_DIR" || exit 1
 
+# 手动请求通过标准输出等待一次锁确认，后台扫描不能继续占着 PHP 的管道。
+handshake=0
+if [ "${2:-}" = "--ack" ]; then handshake=1; fi
+busy() {
+    if [ "$handshake" = 1 ]; then echo busy; fi
+    exit 0
+}
+# 锁住本实例的索引目录，避免两个进程同时清理同一个过期 PID 锁。
+exec 9<"$INDEX_DIR" || exit 1
+lock_index() {
+    if command -v flock >/dev/null 2>&1; then
+        # 状态查询清理旧 PID 时会短暂持有共享锁，给它留出释放时间。
+        flock -w 0.25 -E 2 9
+    else
+        php -r '
+            for ($i = 0; $i <= 10; $i++) {
+                if (flock(STDIN, LOCK_EX | LOCK_NB, $blocked)) exit(0);
+                if (!$blocked) exit(1);
+                if ($i < 10) usleep(25000);
+            }
+            exit(2);
+        ' <&9
+    fi
+}
+lock_index || {
+    if [ "$?" -eq 2 ]; then busy; fi
+    exit 1
+}
+
 # 结果在释放构建锁之前发布，手动任务由 API 分配 ID，定时任务使用时间戳和 PID。
 job_id=${1:-}
 case "$job_id" in
@@ -23,7 +52,10 @@ case "$job_id" in
 esac
 result_tmp="$INDEX_FILE.result.tmp.$$"
 completed=false
+previous_dir=
 cleanup() {
+    # 只移除空目录，回滚本身失败时保留唯一的旧索引。
+    if [ -n "$previous_dir" ]; then rmdir "$previous_dir" 2>/dev/null || :; fi
     # 只删自己 PID 持有的锁，避免 stale 锁被接管后误删后继构建的锁。
     if [ -f "$LOCK_FILE" ] && [ "$(cat "$LOCK_FILE" 2>/dev/null || echo '')" = "$$" ]; then
         if printf '{"id":"%s","success":%s}\n' "$job_id" "$completed" > "$result_tmp"; then
@@ -49,7 +81,7 @@ while ! ln "$CANDIDATE" "$LOCK_FILE" 2>/dev/null; do
     if [ -n "$old_pid" ] && [ -d "/proc/$old_pid" ] \
         && tr '\0' ' ' < "/proc/$old_pid/cmdline" 2>/dev/null | grep -q 'update-file-index.sh'; then
         echo "index build already running (pid $old_pid), skip" >&2
-        exit 0
+        busy
     fi
     attempt=$((attempt + 1))
     if [ "$attempt" -gt 4 ]; then
@@ -68,6 +100,10 @@ while ! ln "$CANDIDATE" "$LOCK_FILE" 2>/dev/null; do
     fi
 done
 rm -f "$CANDIDATE"
+if [ "$handshake" = 1 ]; then
+    echo "started $job_id" || exit 1
+    exec >/dev/null
+fi
 
 # find 退出码必须脱离管道单独收集：POSIX `find | sed` 只返回 sed 的退出码，
 # find 超时被杀或中途 IO 失败但已输出部分内容时，残缺结果会冒充成功覆盖完整旧索引。
@@ -105,7 +141,8 @@ if [ ! -s "$TMP_FILE" ]; then
 fi
 
 # 【续 124】sidecar meta:条数/构建时间/字节数,indexstatus 读它而不扫大主文件。
-# 先在 TMP 上算好并写好 META_TMP，再依次原子替换主索引与 meta；任一步失败都返回非 0。
+# 保留旧索引硬链接用于第二次改名失败时的回滚。目标必须是普通文件或尚不存在。
+[ ! -d "$INDEX_FILE" ] && [ ! -d "$INDEX_FILE.meta" ] || exit 1
 entries=$(wc -l < "$TMP_FILE" | tr -d ' ')
 size=$(wc -c < "$TMP_FILE" | tr -d ' ')
 if ! (printf '{"entries":%s,"builtAt":%s,"sizeBytes":%s}\n' "$entries" "$(date +%s)" "$size" > "$META_TMP" \
@@ -114,7 +151,26 @@ if ! (printf '{"entries":%s,"builtAt":%s,"sizeBytes":%s}\n' "$entries" "$(date +
     exit 1
 fi
 chmod a+r "$TMP_FILE" || exit 1
-mv -f "$TMP_FILE" "$INDEX_FILE" || exit 1
-mv -f "$META_TMP" "${INDEX_FILE}.meta" || exit 1
+# 强制中断可能留下回滚文件。使用独立目录，不覆盖旧副本，也不依赖 PID 唯一。
+previous_dir=$(mktemp -d "$INDEX_FILE.previous.XXXXXXXX") || exit 1
+previous="$previous_dir/index"
+if [ -f "$INDEX_FILE" ]; then
+    ln "$INDEX_FILE" "$previous" || exit 1
+fi
+# 两次替换之间推迟可捕捉的中断，避免中途执行 EXIT 清理。
+trap '' INT TERM
+if ! mv -f "$TMP_FILE" "$INDEX_FILE"; then
+    rm -f "$previous"
+    exit 1
+fi
+if ! mv -f "$META_TMP" "$INDEX_FILE.meta"; then
+    if [ -f "$previous" ]; then
+        mv -f "$previous" "$INDEX_FILE" || echo "index rollback failed: $previous" >&2
+    else
+        rm -f "$INDEX_FILE"
+    fi
+    exit 1
+fi
 completed=true
+rm -f "$previous"
 echo "index updated: $entries entries"

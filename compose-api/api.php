@@ -104,7 +104,7 @@ declare(strict_types=1);
  */
 
 // 与 package.json 同步；capabilities 报告当前执行的宿主后端版本,不能据此推断容器镜像版本。
-const APP_VERSION = '1.7.18';
+const APP_VERSION = '1.7.19';
 const PROJECTS_DIR = '/boot/config/plugins/compose.manager/projects';
 // 【续 49.2 2026-07-19】key 文件挪到 flash 盘统一路径 — 消灭最后一个 per-user 路径
 // (appdata 目录名因用户/容器名而异,/boot/config 全 unRAID 一致,api.php 由此零参数化)
@@ -891,14 +891,18 @@ function readNvidiaGpus(): array
 
 function readSystemMetrics(): array
 {
+    $gpuStale = false;
+    $gpus = readGpusCached(10, $gpuStale);
     return [
         'cpu' => readCpuPowerCounter(),
         'memory' => readMemoryBreakdown(),
-        'gpus' => readGpusCached(),
+        // 旧客户端不识别过期标志，不能让上一拍数值进入新的趋势。
+        'gpus' => $gpuStale ? [] : $gpus,
+        'gpuStale' => $gpuStale,
     ];
 }
 
-/** CPU 累积 tick 只读 /proc/stat；客户端按相邻样本差分计算占用率。 */
+/** CPU 累积 tick 只读 /proc/stat 前 8 列；guest/guest_nice 已含在 user/nice 中，不重复累计。 */
 function readCpuCounters(): ?array
 {
     foreach (@file('/proc/stat', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
@@ -910,7 +914,7 @@ function readCpuCounters(): ?array
             return null;
         }
         $values = [];
-        foreach ($fields as $field) {
+        foreach (array_slice($fields, 0, 8) as $field) {
             if (!is_numeric($field)) {
                 return null;
             }
@@ -925,26 +929,33 @@ function readCpuCounters(): ?array
     return null;
 }
 
-/** 总览实时聚合：只读 proc/sys/cgroup 与既有 GPU 缓存，不读取任何块设备。 */
+/** 总览实时聚合：网卡与 GPU 各自降级，不阻断 CPU、内存等其他指标。 */
 function readDashboardMetrics(): array
 {
+    $gpuStale = false;
+    $gpus = readGpusCached(10, $gpuStale);
+    $networkSnapshot = readNetworkInfoSnapshot();
+    $network = $networkSnapshot['network'];
     return [
         'cpu' => readCpuCounters(),
         'power' => readCpuPowerCounter(),
         'memory' => readMemoryBreakdown(),
-        'network' => readNetworkInfo(),
-        'gpus' => readGpusCached(),
+        'network' => $network,
+        'networkUnavailable' => !$networkSnapshot['readable'] || $network['metrics']['network'] === [],
+        'gpus' => $gpus,
+        'gpuStale' => $gpuStale,
     ];
 }
 
 /**
- * GPU 采样结果按 TTL 缓存(tmp 文件)。intel_gpu_top(-n 2 -s 500)自身采样约 0.6-1s、
- * nvidia-smi 每次冷启动进程;若随 2s liveTick 每次都 fork,会放大宿主开销并拖慢整轮聚合。
- * GPU 按 10s 降频(CPU/内存/网卡仍每次实时读),过期时非阻塞抢锁:其他客户端直接吃旧值,
- * 不重复启动外部命令;采样空结果且已有有效旧值时保留旧值并推迟重试,避免故障清空展示。
+ * GPU 按 TTL 采样并以非阻塞锁防止并发 fork。ts 只记录最后成功采样，retryTs 独立控制失败退避；
+ * 旧值最多使用 60 秒，过期后不再展示。未来时间戳不参与缓存或退避判断。
+ * $isStale 仅在本次返回的是旧值时为 true。
  */
-function readGpusCached(int $ttl = 10): array
+const GPU_CACHE_MAX_AGE = 60;
+function readGpusCached(int $ttl = 10, ?bool &$isStale = null): array
 {
+    $isStale = false;
     $cacheFile = '/tmp/unraid-mobile-compose-gpus.json';
     $readCache = static function () use ($cacheFile): array {
         $raw = @file_get_contents($cacheFile);
@@ -952,35 +963,97 @@ function readGpusCached(int $ttl = 10): array
             return [];
         }
         $decoded = json_decode($raw, true);
-        return is_array($decoded) && isset($decoded['ts'], $decoded['gpus'])
+        // 旧版失败也刷新 ts，无法判别实际采样时间，升级后首次必须重新采样。
+        return is_array($decoded) && isset($decoded['ts'], $decoded['retryTs'], $decoded['gpus'])
             && is_array($decoded['gpus']) ? $decoded : [];
     };
-    $now = time();
-    $cache = $readCache();
-    $stale = $cache['gpus'] ?? [];
-    if (isset($cache['ts']) && ($now - (int) $cache['ts']) < $ttl) {
-        return $stale;
+    // 部分 GPU 未返回时，只给缺失的设备保留原成功时间，其他设备仍按新样本刷新。
+    // 未单独记录 staleAt 的设备使用缓存的 ts。
+    $usableStale = static function (int $now, int $ts, array $rows, array $staleAt): array {
+        $valid = [];
+        foreach ($rows as $row) {
+            $id = $row['id'] ?? null;
+            if (!is_string($id)) continue;
+            $sampledAt = (int) ($staleAt[$id] ?? $ts);
+            // 单设备成功时间不可能晚于最近一次整批采样。
+            if ($sampledAt > 0 && $sampledAt <= $ts && $now >= $sampledAt
+                && $now - $sampledAt < GPU_CACHE_MAX_AGE) {
+                $valid[] = $row;
+            }
+        }
+        return $valid;
+    };
+    $readCacheState = static function () use ($readCache, $usableStale, $ttl): array {
+        $now = time();
+        $cache = $readCache();
+        $lastSuccess = (int) ($cache['ts'] ?? 0);
+        $lastGood = $cache['gpus'] ?? [];
+        $retryTs = (int) ($cache['retryTs'] ?? 0);
+        $staleAt = is_array($cache['staleAt'] ?? null) ? $cache['staleAt'] : [];
+        $valid = $usableStale($now, $lastSuccess, $lastGood, $staleAt);
+        $staleAt = array_intersect_key($staleAt, array_column($valid, 'id', 'id'));
+        $state = [
+            'lastSuccess' => $lastSuccess,
+            'lastGood' => $lastGood,
+            'stale' => $valid,
+            'staleAt' => $staleAt,
+            'result' => null,
+            'isStale' => false,
+        ];
+        if ($lastSuccess > 0 && $now >= $lastSuccess && $now - $lastSuccess < $ttl) {
+            $state['result'] = $valid;
+            $state['isStale'] = $staleAt !== [] || ($retryTs > $lastSuccess && $valid !== []);
+        } elseif ($lastSuccess > 0 && $retryTs > 0 && $now >= $retryTs && $now - $retryTs < $ttl) {
+            $state['result'] = $state['stale'];
+            $state['isStale'] = $state['stale'] !== [];
+        }
+        return $state;
+    };
+
+    $state = $readCacheState();
+    if ($state['result'] !== null) {
+        $isStale = $state['isStale'];
+        return $state['result'];
     }
+    $stale = $state['stale'];
 
     $lock = @fopen($cacheFile . '.lock', 'c');
     if ($lock === false) {
+        $isStale = $stale !== [];
         return $stale;
     }
     if (!@flock($lock, LOCK_EX | LOCK_NB)) {
         @fclose($lock);
+        $isStale = $stale !== [];
         return $stale;
     }
     try {
         // 等锁间隙另一个请求可能已完成采样;拿到锁后必须复核,避免紧接着重复 fork。
-        $cache = $readCache();
-        $stale = $cache['gpus'] ?? [];
-        if (isset($cache['ts']) && (time() - (int) $cache['ts']) < $ttl) {
-            return $stale;
+        $state = $readCacheState();
+        if ($state['result'] !== null) {
+            $isStale = $state['isStale'];
+            return $state['result'];
         }
         $sampled = array_merge(readIntelGpus(), readNvidiaGpus());
-        // 外部命令超时/无输出会返回空数组;有旧值时按失败处理,同时以新 ts 退避一个完整 TTL。
-        $gpus = $sampled === [] && $stale !== [] ? $stale : $sampled;
-        $json = json_encode(['ts' => time(), 'gpus' => $gpus]);
+        $now = time();
+        $failed = $sampled === [] && $state['lastGood'] !== [];
+        $gpus = $sampled;
+        $sampledIds = array_column($sampled, 'id', 'id');
+        $staleAt = [];
+        $previous = $usableStale($now, $state['lastSuccess'], $state['stale'], $state['staleAt']);
+        foreach ($previous as $row) {
+            $id = $row['id'];
+            if (isset($sampledIds[$id])) continue;
+            $gpus[] = $row;
+            $staleAt[$id] = $state['staleAt'][$id] ?? $state['lastSuccess'];
+        }
+        $isStale = $staleAt !== [];
+        $json = json_encode([
+            'ts' => $failed ? $state['lastSuccess'] : $now,
+            'retryTs' => $now,
+            'gpus' => $gpus,
+            'staleAt' => $staleAt,
+        ]);
         $tmp = $cacheFile . '.tmp-' . getmypid();
         if ($json !== false && @file_put_contents($tmp, $json, LOCK_EX) !== false) {
             if (!@rename($tmp, $cacheFile)) {
@@ -1000,11 +1073,15 @@ function readGpusCached(int $ttl = 10): array
  * 网卡状态与累积字节:直读 /proc/net/dev 和 /sys/class/net,不执行外部命令。
  * 响应结构与 GraphQL networkInfo 一致,计数用字符串避免 64 位整数精度损失。
  */
-function readNetworkInfo(): array
+function readNetworkInfoSnapshot(): array
 {
+    $network = [
+        'info' => ['networkInterfaces' => []],
+        'metrics' => ['network' => []],
+    ];
     $lines = @file('/proc/net/dev', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
     if ($lines === false) {
-        fail(500, '无法读取网卡计数');
+        return ['readable' => false, 'network' => $network];
     }
 
     $interfaces = [];
@@ -1024,10 +1101,19 @@ function readNetworkInfo(): array
         $metrics[] = ['name' => $name, 'bytesReceived' => $fields[0], 'bytesSent' => $fields[8]];
     }
 
-    return [
+    return ['readable' => true, 'network' => [
         'info' => ['networkInterfaces' => $interfaces],
         'metrics' => ['network' => $metrics],
-    ];
+    ]];
+}
+
+function readNetworkInfo(): array
+{
+    $snapshot = readNetworkInfoSnapshot();
+    if (!$snapshot['readable']) {
+        fail(500, '无法读取网卡计数');
+    }
+    return $snapshot['network'];
 }
 
 /**
@@ -1964,10 +2050,7 @@ function setContainerIcon(array $body): array
     return ['icon' => $summary['icon']];
 }
 
-/**
- * 模板与 CA 只读扫描;Dashboard Icons 小索引有独立短超时/缓存,不触发 CA feed 下载。
- * 每次请求一次扫描;不逐容器读 XML 或请求远程图片。
- */
+/** 只扫描用户与社区模板;CA 和 Dashboard Icons 由调用方在未命中时按需读取。 */
 function dockerContainerIconContext(): array
 {
     $names = [];
@@ -1992,8 +2075,16 @@ function dockerContainerIconContext(): array
             }
         }
     }
+    return [
+        'names' => $names,
+        'userRepos' => $userRepos,
+        'communityRepos' => $communityRepos,
+    ];
+}
 
-    // CA 的 repo 是模板作者仓库,不是镜像名;只能按应用名归一化精确匹配。
+/** CA 的 repo 是模板作者仓库,不是镜像名;只能按应用名归一化精确匹配。 */
+function dockerContainerCaIconIndex(): array
+{
     $caNames = [];
     foreach (caAppsReadCache()['records'] ?? [] as $record) {
         if (!is_array($record) || ($record['type'] ?? '') !== 'docker') {
@@ -2005,16 +2096,13 @@ function dockerContainerIconContext(): array
             containerIconUrl($record['icon'] ?? null)
         );
     }
-    return [
-        'names' => $names,
-        'userRepos' => $userRepos,
-        'communityRepos' => $communityRepos,
-        'caNames' => $caNames,
-        'dashboard' => dashboardIconSet(),
-    ];
+    return $caNames;
 }
 
-/** 全部容器图标;null = Docker 查询失败(调用方保留旧值),空数组 = 当前无容器。 */
+/**
+ * 全部容器图标;null = Docker 查询失败(调用方保留旧值),空数组 = 当前无有效容器行。
+ * 手工配置优先;模板、CA、Dashboard 仅在各自回退阶段首次需要时初始化一次。
+ */
 function dockerContainerIcons(): ?array
 {
     $lines = [];
@@ -2027,8 +2115,11 @@ function dockerContainerIcons(): ?array
     if ($exitCode !== 0) {
         return null;
     }
-    $ctx = dockerContainerIconContext();
-    $manual = manualContainerIcons();
+
+    $manual = null;
+    $ctx = null;
+    $caNames = null;
+    $dashboard = null;
     $rows = [];
     foreach ($lines as $line) {
         $parts = explode('|', trim($line), 2);
@@ -2036,7 +2127,14 @@ function dockerContainerIcons(): ?array
             continue;
         }
         [$name, $image] = $parts;
+        $manual ??= manualContainerIcons();
         $manualIcon = $manual['docker:' . $name] ?? null;
+        if ($manualIcon !== null) {
+            $rows[] = ['name' => $name, 'icon' => $manualIcon];
+            continue;
+        }
+
+        $ctx ??= dockerContainerIconContext();
         $icon = $ctx['names'][$name] ?? null;
         $repo = caAppsRepoKey($image);
         foreach (['userRepos', 'communityRepos'] as $source) {
@@ -2046,20 +2144,22 @@ function dockerContainerIcons(): ?array
         }
         $imageName = basename($repo);
         if ($icon === null) {
+            $caNames ??= dockerContainerCaIconIndex();
             foreach ([caAppsKey($imageName), caAppsKey($name)] as $key) {
-                if ($icon === null && isset($ctx['caNames'][$key])) {
-                    $icon = $ctx['caNames'][$key];
+                if ($icon === null && isset($caNames[$key])) {
+                    $icon = $caNames[$key];
                 }
             }
         }
         if ($icon === null) {
+            $dashboard ??= dashboardIconSet();
             foreach ([containerIconSlug($imageName), containerIconSlug($name)] as $slug) {
-                if ($icon === null && $slug !== '' && isset($ctx['dashboard'][$slug])) {
+                if ($icon === null && $slug !== '' && isset($dashboard[$slug])) {
                     $icon = DASHBOARD_ICONS_PNG_BASE . rawurlencode($slug) . '.png';
                 }
             }
         }
-        $rows[] = ['name' => $name, 'icon' => $manualIcon ?? $icon];
+        $rows[] = ['name' => $name, 'icon' => $icon];
     }
     return $rows;
 }
@@ -6037,6 +6137,11 @@ function indexBuildLockValid(): bool
     if (!is_file($lockFile)) {
         return false;
     }
+    // 构建器持有目录排他锁。不能取得共享锁时不清理 PID，以免移除新任务的锁。
+    $directory = @fopen(dirname(INDEX_FILE), 'r');
+    if (!$directory || !@flock($directory, LOCK_SH | LOCK_NB)) {
+        return true;
+    }
     $pid = (int) trim((string) @file_get_contents($lockFile));
     if ($pid > 0 && is_dir('/proc/' . $pid)) {
         $cmdline = @file_get_contents('/proc/' . $pid . '/cmdline');
@@ -6052,6 +6157,53 @@ function indexBuildLockValid(): bool
     return false;
 }
 
+/** 只有构建进程成功抢到锁，并确认任务编号后才向调用者返回受理。 */
+function startIndexRebuild(): string
+{
+    if (!is_file(INDEX_BUILDER)) {
+        fail(503, '索引构建脚本未安装，请更新宿主插件');
+    }
+    if (indexBuildLockValid()) {
+        fail(409, '索引正在构建，请稍后刷新');
+    }
+    $jobId = bin2hex(random_bytes(16));
+    // 后台子进程只通过 stdout 回传启动确认，不让异常脚本阻塞整个 HTTP 请求。
+    $pipe = @popen(PATH_ENV . ' nohup sh ' . escapeshellarg(INDEX_BUILDER) . ' ' . escapeshellarg($jobId)
+        . ' --ack </dev/null 2>/dev/null &', 'r');
+    if (!$pipe) {
+        fail(503, '无法启动索引构建');
+    }
+    try {
+        $read = [$pipe];
+        $write = $except = null;
+        stream_set_blocking($pipe, false);
+        $reply = @stream_select($read, $write, $except, 5) === 1 ? trim((string)fgets($pipe, 128)) : '';
+    } finally {
+        pclose($pipe);
+    }
+    if ($reply === 'busy') {
+        fail(409, '索引正在构建，请稍后刷新');
+    }
+    if ($reply !== 'started ' . $jobId) {
+        fail(503, '无法确认索引构建已启动，请检查宿主插件');
+    }
+    return $jobId;
+}
+
+/** 配置目录为每个插件实例独有。先锁配置，再由注册脚本锁系统 crontab。 */
+function lockIndexConfig(int $mode)
+{
+    $lock = @fopen(dirname(INDEX_ENABLED_FLAG), 'r');
+    if (!$lock || !@flock($lock, $mode | LOCK_NB, $blocked)) {
+        if (!empty($blocked)) {
+            fail(409, '索引设置正在保存，请稍后刷新');
+        }
+        fail(500, '无法锁定索引配置');
+    }
+    clearstatcache();
+    return $lock;
+}
+
 function indexStatus(): array
 {
     $meta = [];
@@ -6064,6 +6216,7 @@ function indexStatus(): array
     }
     return [
         'enabled' => is_file(INDEX_ENABLED_FLAG),
+        'scheduleOnly' => true,
         'hasIndex' => is_file(INDEX_FILE),
         'indexTime' => isset($meta['builtAt']) ? (int) $meta['builtAt']
             : (is_file(INDEX_FILE) ? (int) filemtime(INDEX_FILE) : null),
@@ -6095,25 +6248,49 @@ function refreshIndexCron(): bool
         exec(PATH_ENV . ' sh ' . escapeshellarg(INDEX_CRON_REGISTER) . ' >/dev/null 2>&1', $registerOutput, $registerCode);
         return $registerCode === 0;
     }
-    // 旧安装缺少注册脚本时，读失败（包括只读到部分行）必须中止写回。
-    $rows = [];
-    $errFile = tempnam(sys_get_temp_dir(), 'um-cron-');
-    if ($errFile === false) {
+    // 旧安装没有注册脚本，锁与注册、卸载脚本一致，不能覆盖其他实例刚写入的任务。
+    $binary = exec(PATH_ENV . ' command -v crontab', $paths, $lookupCode);
+    if ($lookupCode !== 0 || !$binary || !($mutex = @fopen($binary, 'r'))) {
         return false;
     }
-    try {
-        exec(PATH_ENV . ' crontab -l 2>' . escapeshellarg($errFile), $rows, $readCode);
-        if ($readCode !== 0 && !($readCode === 1 && !$rows &&
-            preg_match('/^no crontab for \S+$/i', trim((string)file_get_contents($errFile))))) {
+    $deadline = microtime(true) + 10;
+    while (!flock($mutex, LOCK_EX | LOCK_NB, $blocked)) {
+        if (!$blocked || microtime(true) >= $deadline) {
             return false;
         }
-    } finally {
-        @unlink($errFile);
+        usleep(100000);
     }
+    $readCron = static function (): ?array {
+        $errFile = tempnam(sys_get_temp_dir(), 'um-cron-');
+        if ($errFile === false) {
+            return null;
+        }
+        try {
+            exec(PATH_ENV . ' crontab -l 2>' . escapeshellarg($errFile), $lines, $code);
+            if ($code === 0) {
+                return $lines;
+            }
+            return $code === 1 && !$lines &&
+                preg_match('/^no crontab for \S+$/i', trim((string)file_get_contents($errFile))) ? [] : null;
+        } finally {
+            @unlink($errFile);
+        }
+    };
+    $original = $readCron();
+    if ($original === null) {
+        return false;
+    }
+    $rows = $original;
     $rows = array_filter($rows, static fn(string $row): bool =>
         !str_contains($row, INDEX_BUILDER) && !str_contains($row, '# unraid-mobile 文件索引'));
     if (is_file(INDEX_ENABLED_FLAG)) {
         $rows[] = '0 ' . indexHour() . ' * * * ' . INDEX_BUILDER . ' # unraid-mobile 文件索引';
+    }
+    if (array_values($rows) === $original) {
+        return true;
+    }
+    if ($readCron() !== $original) {
+        return false;
     }
     $contents = $rows ? implode("\n", $rows) . "\n" : '';
     exec(PATH_ENV . ' sh -c ' . escapeshellarg('printf %s ' . escapeshellarg($contents) . ' | crontab -'),
@@ -6152,7 +6329,11 @@ function setIndexConfig(array $body): array
         $hour = (int) $raw;
     }
 
-    // 写前快照；任何一步失败或 cron 刷新失败都恢复原 flag/hour 并恢复 cron。
+    // 锁覆盖快照、写入、cron、回滚及返回状态，避免另一请求的成功写入被回滚覆盖。
+    $configLock = lockIndexConfig(LOCK_EX);
+    if (($enabled === 'true' || ($enabled === null && is_file(INDEX_ENABLED_FLAG))) && !is_file(INDEX_BUILDER)) {
+        fail(503, '索引构建脚本未安装，请更新宿主插件');
+    }
     $hadFlag = is_file(INDEX_ENABLED_FLAG);
     $oldFlag = $hadFlag ? @file_get_contents(INDEX_ENABLED_FLAG) : false;
     $hadHour = is_file(INDEX_HOUR_FILE);
@@ -6161,45 +6342,27 @@ function setIndexConfig(array $body): array
         // 原配置读不出来时不得继续写再靠回滚猜旧值（回滚分支无法区分原值与读取失败）。
         fail(500, '原索引配置读取失败，已中止修改');
     }
-    $rollback = static function () use ($hadFlag, $oldFlag, $hadHour, $oldHour): void {
-        if ($hadFlag && is_string($oldFlag)) {
-            @file_put_contents(INDEX_ENABLED_FLAG, $oldFlag, LOCK_EX);
-        } else {
-            @unlink(INDEX_ENABLED_FLAG);
+    $save = static function (string $file, string|false $value): bool {
+        if ($value === false) {
+            return !is_file($file) || @unlink($file);
         }
-        if ($hadHour && is_string($oldHour)) {
-            @file_put_contents(INDEX_HOUR_FILE, $oldHour, LOCK_EX);
-        } else {
-            @unlink(INDEX_HOUR_FILE);
-        }
-        refreshIndexCron();
+        return @file_put_contents($file, $value, LOCK_EX) === strlen($value);
     };
-
-    if ($enabled !== null) {
-        if ($enabled === 'true') {
-            if (@file_put_contents(INDEX_ENABLED_FLAG, date('c'), LOCK_EX) === false) {
-                $rollback();
-                fail(500, 'flag 写入失败');
-            }
-        } elseif (is_file(INDEX_ENABLED_FLAG) && !@unlink(INDEX_ENABLED_FLAG)) {
-            $rollback();
-            fail(500, 'flag 删除失败');
-        }
+    $error = null;
+    if ($enabled !== null && !$save(INDEX_ENABLED_FLAG, $enabled === 'true' ? date('c') : false)) {
+        $error = '索引开关保存失败';
+    } elseif ($hour !== null && !$save(INDEX_HOUR_FILE, (string) $hour)) {
+        $error = '索引时间保存失败';
+    } elseif (!refreshIndexCron()) {
+        $error = '索引 cron 刷新失败';
     }
-    if ($hour !== null) {
-        if (@file_put_contents(INDEX_HOUR_FILE, (string) $hour, LOCK_EX) === false) {
-            $rollback();
-            fail(500, 'hour 写入失败');
-        }
+    if ($error !== null) {
+        $flagOK = $enabled === null || $save(INDEX_ENABLED_FLAG, $oldFlag);
+        $hourOK = $hour === null || $save(INDEX_HOUR_FILE, $oldHour);
+        $restored = $flagOK && $hourOK && refreshIndexCron();
+        fail(500, $error . ($restored ? '，已恢复原设置' : '，无法确认已恢复，请检查设置和定时任务'));
     }
-    if (!refreshIndexCron()) {
-        $rollback();
-        fail(500, '索引 cron 刷新失败，已恢复原设置');
-    }
-    // 启用时还没有索引且当前未在构建 → 后台补建一次(会唤盘,audit 在 reindex 语义里已覆盖)
-    if ($enabled === 'true' && !is_file(INDEX_FILE) && is_file(INDEX_BUILDER) && !indexBuildLockValid()) {
-        exec(PATH_ENV . ' nohup sh ' . escapeshellarg(INDEX_BUILDER) . ' > /dev/null 2>&1 &');
-    }
+    // 定时设置只管理 cron。立即扫描必须由用户单独确认并通过 reindex 启动。
     $detail = trim(($enabled !== null ? "enabled=$enabled " : '') . ($hour !== null ? "hour=$hour" : ''));
     audit('indexcfg', $detail, 'ok');
     return indexStatus();
@@ -6442,6 +6605,7 @@ if ($method === 'GET') {
 
     // 【续 124】索引状态(设置页卡片;只读 flag/meta/文件大小,不唤盘)
     if ($action === 'indexstatus') {
+        $configLock = lockIndexConfig(LOCK_SH);
         ok(indexStatus());
     }
 
@@ -6685,18 +6849,7 @@ if ($method === 'PUT' && str_contains((string) ($_SERVER['CONTENT_TYPE'] ?? ''),
 
     // 【续 123】重建全盘文件索引(后台跑,find /mnt/user 会唤盘 → 显式触发 + audit 留痕)
     if ($action === 'reindex') {
-        if (!is_file(INDEX_BUILDER)) {
-            fail(503, '索引构建脚本未安装: ' . INDEX_BUILDER . '(重跑 install-compose-api.sh)');
-        }
-        if (indexBuildLockValid()) {
-            fail(409, '索引正在构建，请稍后刷新');
-        }
-        $jobId = bin2hex(random_bytes(16));
-        exec(PATH_ENV . ' nohup sh ' . escapeshellarg(INDEX_BUILDER) . ' ' . escapeshellarg($jobId)
-            . ' > /dev/null 2>&1 &', $out, $code);
-        if ($code !== 0) {
-            fail(503, '无法启动索引构建');
-        }
+        $jobId = startIndexRebuild();
         audit('reindex', '-', 'ok');
         ok(['async' => true, 'jobId' => $jobId]);
     }

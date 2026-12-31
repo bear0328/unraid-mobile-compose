@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (229)] - 2026-12-31
+
+### Changed
+
+- Refresh the dashboard, containers, storage and settings. Improve disk usage, cache age and read-only indicators. Fix folder changes and container icons. Hide server addresses when leaving Settings, warn before rebuilding the index and avoid reporting incomplete version checks as up to date.
+
+## [2026.12.31.2] - 2026-12-31
+
+### Changed
+
+- Save a daily index schedule without scanning disks immediately. Protect saved settings during concurrent changes and preserve other scheduled jobs. Improve rebuild tracking, GPU sampling and on-demand container icon loading.
+
+## [1.7.19] - 2026-12-31
+
+### Changed
+
+- Improve dashboard trends and disk status. Fix stale file actions across folders, network interface selection and detection of read-only mounts.
+
 ## [TestFlight 2.0.0 (228)] - 2026-12-31
 
 ### Fixed
