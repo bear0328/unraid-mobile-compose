@@ -16,12 +16,22 @@ CANDIDATE="${INDEX_DIR}/.index-building.candidate.$$"
 
 mkdir -p "$INDEX_DIR" || exit 1
 
+# 结果在释放构建锁之前发布，手动任务由 API 分配 ID，定时任务使用时间戳和 PID。
+job_id=${1:-}
+case "$job_id" in
+    ''|*[!a-f0-9]*) job_id="$(date +%s)-$$" ;;
+esac
+result_tmp="$INDEX_FILE.result.tmp.$$"
+completed=false
 cleanup() {
     # 只删自己 PID 持有的锁，避免 stale 锁被接管后误删后继构建的锁。
     if [ -f "$LOCK_FILE" ] && [ "$(cat "$LOCK_FILE" 2>/dev/null || echo '')" = "$$" ]; then
+        if printf '{"id":"%s","success":%s}\n' "$job_id" "$completed" > "$result_tmp"; then
+            mv -f "$result_tmp" "$INDEX_FILE.result" || echo 'index result write failed' >&2
+        fi
         rm -f "$LOCK_FILE"
     fi
-    rm -f "$CANDIDATE" "$TMP_FILE" "$STATUS_FILE" "$META_TMP"
+    rm -f "$result_tmp" "$CANDIDATE" "$TMP_FILE" "$STATUS_FILE" "$META_TMP"
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
@@ -73,6 +83,11 @@ rm -f "$CANDIDATE"
     done
     echo "$rc" > "$STATUS_FILE" || exit 1
 ) | sed 's|^/mnt/user/||' > "$TMP_FILE"
+filter_rc=$?
+if [ "$filter_rc" -ne 0 ]; then
+    echo "index output failed (rc=$filter_rc), keep old index" >&2
+    exit 1
+fi
 find_rc=$(cat "$STATUS_FILE" 2>/dev/null || echo 1)
 case "$find_rc" in
     ''|*[!0-9]*) find_rc=1 ;;
@@ -98,7 +113,8 @@ if ! (printf '{"entries":%s,"builtAt":%s,"sizeBytes":%s}\n' "$entries" "$(date +
     echo "index meta write failed" >&2
     exit 1
 fi
+chmod a+r "$TMP_FILE" || exit 1
 mv -f "$TMP_FILE" "$INDEX_FILE" || exit 1
-chmod a+r "$INDEX_FILE" || exit 1
 mv -f "$META_TMP" "${INDEX_FILE}.meta" || exit 1
+completed=true
 echo "index updated: $entries entries"

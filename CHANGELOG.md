@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (228)] - 2026-12-31
+
+### Fixed
+
+- Keep source folders when moves or renames fail and preserve literal percent escapes in parent names. Verify backup passphrases before saving and allow retries. Continue polling after a failed first status request and show the rebuild result reported by plugin v2026.12.31.1.
+
+## [2026.12.31.1] - 2026-12-31
+
+### Fixed
+
+- Preserve scheduled jobs when reading the crontab fails during uninstall or configuration. Keep the previous index on output failure and return a job ID and outcome for manual rebuilds.
+
+## [1.7.18] - 2026-12-31
+
+### Fixed
+
+- Clear selections when switching storage locations and recheck the target after confirmation. Preserve source folders on failed moves, decode paths once and prevent uploads to read-only locations. Fix file transfers over LAN HTTP and update badges for private registries with ports.
+
 ## [TestFlight 2.0.0 (227)] - 2026-12-26
 
 ### Fixed

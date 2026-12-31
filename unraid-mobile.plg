@@ -2,16 +2,16 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name "unraid-mobile">
 <!ENTITY author "bear0328">
-<!ENTITY version "2026.12.26.1">
-<!ENTITY dockerVersion "1.7.17">
+<!ENTITY version "2026.12.31.1">
+<!ENTITY dockerVersion "1.7.18">
 <!ENTITY launch "Settings/UnraidMobile">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/unraid-mobile.plg">
 <!ENTITY pluginLOC "/boot/config/plugins/&name;">
 <!ENTITY emhttpPATH "/usr/local/emhttp/plugins">
 <!ENTITY emhttpLOC "&emhttpPATH;/&name;">
 <!ENTITY packagefile "&name;-&version;.tar.gz">
-<!ENTITY packageURL "https://github.com/bear0328/unraid-mobile-compose/releases/download/v2026.12.26.1/unraid-mobile-2026.12.26.1.tar.gz">
-<!ENTITY packageSHA256 "abbf7c5bd666a16df08f382f82dc54924371a680ae1f5e926b696fec44a96984">
+<!ENTITY packageURL "https://github.com/bear0328/unraid-mobile-compose/releases/download/v2026.12.31.1/unraid-mobile-2026.12.31.1.tar.gz">
+<!ENTITY packageSHA256 "2a47ce3ff096ed2d90b04cecf6b24c91949b46b202326ccd7f67264fbb6ac3a0">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;"
         pluginURL="&pluginURL;" icon="unraid-mobile.png" min="7.2.0"
@@ -19,9 +19,9 @@
         readme="https://github.com/bear0328/unraid-mobile-compose#readme">
 <CHANGES>
 ###&version;
-- Fix Docker latest-version reporting: read the public manifest dockerVersion instead of the installed plugin's stale APP_VERSION (legacy manifests without it still fall back).
-- Publish dockerVersion in the plugin manifest so Docker-only releases stay visible without reinstalling the host plugin.
-- Host plugin fix only; Docker/Web remain v1.7.16 and the native app is unchanged. Update the host plugin to pick it up.
+- Preserve existing cron jobs if the schedule cannot be read during uninstall or configuration.
+- Keep the previous file index on output failure and report the result of each rebuild.
+- Update Docker to v1.7.18 for the matching Web file manager fixes.
 </CHANGES>
 
 <FILE Name="&pluginLOC;/&packagefile;">
@@ -46,7 +46,20 @@ bash "$stage/install-plugin.sh" "$stage"
 if [ -x '&emhttpLOC;/uninstall.sh' ]; then
   bash '&emhttpLOC;/uninstall.sh'
 else
-  (crontab -l 2>/dev/null | grep -v 'update-file-index\.sh.*unraid-mobile') | crontab - 2>/dev/null || true
+  set -e
+  cron_error=$(mktemp) || exit 1
+  trap 'rm -f "$cron_error"' EXIT
+  current=$(crontab -l 2>"$cron_error") || {
+    [ "$?" -eq 1 ] || exit 1
+    [ -z "$current" ] || exit 1
+    [[ $(cat "$cron_error") =~ ^[Nn]o[[:space:]]crontab[[:space:]]for[[:space:]][^[:space:]]+$ ]] || exit 1
+  }
+  if [ -n "$current" ]; then
+    filtered=$(printf '%s\n' "$current" | awk '!index($0,"&emhttpLOC;/update-file-index.sh")')
+    if [ "$filtered" != "$current" ]; then
+      if [ -n "$filtered" ]; then printf '%s\n' "$filtered"; fi | crontab -
+    fi
+  fi
   rm -rf '&emhttpLOC;' '&pluginLOC;'
 fi
 </INLINE>

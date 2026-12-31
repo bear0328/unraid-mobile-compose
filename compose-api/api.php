@@ -104,7 +104,7 @@ declare(strict_types=1);
  */
 
 // 与 package.json 同步；capabilities 报告当前执行的宿主后端版本,不能据此推断容器镜像版本。
-const APP_VERSION = '1.7.17';
+const APP_VERSION = '1.7.18';
 const PROJECTS_DIR = '/boot/config/plugins/compose.manager/projects';
 // 【续 49.2 2026-07-19】key 文件挪到 flash 盘统一路径 — 消灭最后一个 per-user 路径
 // (appdata 目录名因用户/容器名而异,/boot/config 全 unRAID 一致,api.php 由此零参数化)
@@ -6070,6 +6070,7 @@ function indexStatus(): array
         'entries' => isset($meta['entries']) ? (int) $meta['entries'] : null,
         'sizeBytes' => is_file(INDEX_FILE) ? (int) filesize(INDEX_FILE) : null,
         'building' => indexBuildLockValid(),
+        'lastBuild' => readJsonFile(INDEX_FILE . '.result'),
         'hour' => indexHour(),
     ];
 }
@@ -6094,15 +6095,29 @@ function refreshIndexCron(): bool
         exec(PATH_ENV . ' sh ' . escapeshellarg(INDEX_CRON_REGISTER) . ' >/dev/null 2>&1', $registerOutput, $registerCode);
         return $registerCode === 0;
     }
-    $ownCron = 'grep -v -e ' . escapeshellarg(INDEX_BUILDER) . ' -e ' . escapeshellarg('# unraid-mobile 文件索引');
-    if (is_file(INDEX_ENABLED_FLAG)) {
-        $line = '0 ' . indexHour() . ' * * * ' . INDEX_BUILDER . ' # unraid-mobile 文件索引';
-        $cmd = '(crontab -l 2>/dev/null | ' . $ownCron . '; echo '
-            . escapeshellarg($line) . ') | crontab -';
-    } else {
-        $cmd = 'crontab -l 2>/dev/null | ' . $ownCron . ' | crontab -';
+    // 旧安装缺少注册脚本时，读失败（包括只读到部分行）必须中止写回。
+    $rows = [];
+    $errFile = tempnam(sys_get_temp_dir(), 'um-cron-');
+    if ($errFile === false) {
+        return false;
     }
-    exec(PATH_ENV . ' sh -c ' . escapeshellarg($cmd), $cronOutput, $cronCode);
+    try {
+        exec(PATH_ENV . ' crontab -l 2>' . escapeshellarg($errFile), $rows, $readCode);
+        if ($readCode !== 0 && !($readCode === 1 && !$rows &&
+            preg_match('/^no crontab for \S+$/i', trim((string)file_get_contents($errFile))))) {
+            return false;
+        }
+    } finally {
+        @unlink($errFile);
+    }
+    $rows = array_filter($rows, static fn(string $row): bool =>
+        !str_contains($row, INDEX_BUILDER) && !str_contains($row, '# unraid-mobile 文件索引'));
+    if (is_file(INDEX_ENABLED_FLAG)) {
+        $rows[] = '0 ' . indexHour() . ' * * * ' . INDEX_BUILDER . ' # unraid-mobile 文件索引';
+    }
+    $contents = $rows ? implode("\n", $rows) . "\n" : '';
+    exec(PATH_ENV . ' sh -c ' . escapeshellarg('printf %s ' . escapeshellarg($contents) . ' | crontab -'),
+        $cronOutput, $cronCode);
     return $cronCode === 0;
 }
 
@@ -6673,9 +6688,17 @@ if ($method === 'PUT' && str_contains((string) ($_SERVER['CONTENT_TYPE'] ?? ''),
         if (!is_file(INDEX_BUILDER)) {
             fail(503, '索引构建脚本未安装: ' . INDEX_BUILDER . '(重跑 install-compose-api.sh)');
         }
-        exec(PATH_ENV . ' nohup sh ' . escapeshellarg(INDEX_BUILDER) . ' > /dev/null 2>&1 &');
+        if (indexBuildLockValid()) {
+            fail(409, '索引正在构建，请稍后刷新');
+        }
+        $jobId = bin2hex(random_bytes(16));
+        exec(PATH_ENV . ' nohup sh ' . escapeshellarg(INDEX_BUILDER) . ' ' . escapeshellarg($jobId)
+            . ' > /dev/null 2>&1 &', $out, $code);
+        if ($code !== 0) {
+            fail(503, '无法启动索引构建');
+        }
         audit('reindex', '-', 'ok');
-        ok(['async' => true]);
+        ok(['async' => true, 'jobId' => $jobId]);
     }
 
     // 磁盘唤醒(显式触发):只唤醒已确认休眠的阵列磁盘(HDD/SSD),起转走官方 emcmd
