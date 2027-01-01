@@ -33,7 +33,8 @@ declare(strict_types=1);
  *   GET  ?action=networkinfo                网卡状态与累积字节(直读 /proc/net/dev + /sys/class/net,
  *                                           不执行外部命令,计数字符串防 64 位精度损失)
  *   GET  ?action=systemmetrics              CPU RAPL 能量、分类内存与 Intel/NVIDIA GPU 只读指标
- *   GET  ?action=dashboardmetrics           总览实时聚合:CPU/网卡累积计数、内存、RAPL 与 GPU,不读块设备
+ *   GET  ?action=dashboardmetrics           总览实时聚合:CPU/网卡累积计数、内存、RAPL 与 GPU,不读块设备;
+ *                                           仅显式 &cpuTemp=1 时经 Pro 授权附加 15 秒缓存的 CPU 温度
  *   GET  ?action=vminfo&vm=UUID             VM 静态配置(libvirt XML,旧名称寻址兼容)
  *   GET  ?action=vmstats&vm=UUID            VM CPU/内存/磁盘/网络原始计数器(domstats)
  *   GET  ?action=vmlog&vm=UUID&offset=N     QEMU/libvirt 日志字节游标增量读取(固定目录)
@@ -165,6 +166,8 @@ const PLUGIN_INSTALLED_DIR = '/var/log/plugins';
 const LATEST_VERSION_MANIFEST_URL = HOST_UPDATE_REPO . '/master/unraid-mobile.plg';
 const LATEST_VERSION_CACHE_FILE = PLUGIN_WORK_DIR . '/latestversion.json';
 const LATEST_VERSION_CACHE_TTL = 600;
+const CPU_TEMP_CACHE_FILE = PLUGIN_WORK_DIR . '/cputemp.json';
+const CPU_TEMP_CACHE_TTL = 15;
 // 可选出站代理:一行 http(s)://host:port 写入 /boot/config/plugins/unraid-mobile/proxy 即启用。
 // 只作用于我们自己的 GitHub 通道(latestversion / CA feed / hostupdate 下载),
 // 不影响 License 中心(自有域名)、GraphQL、docker daemon 与 Unraid 官方 plugin CLI(不受本端控制)。
@@ -723,6 +726,81 @@ function readCpuTemp(): array
         return ['celsius' => round($max / 1000, 1), 'sensor' => $name . '/max'];
     }
     return ['celsius' => null, 'sensor' => null];
+}
+
+/** 仅缓存新鲜样本；锁不可用时仍直读，过期或未来时间戳一律重新采样。 */
+function readCachedCpuTemp(): array
+{
+    $readFresh = static function (): ?array {
+        $cache = readJsonFile(CPU_TEMP_CACHE_FILE);
+        $cachedAt = $cache['cachedAt'] ?? null;
+        if (!is_int($cachedAt) || $cachedAt <= 0) {
+            return null;
+        }
+        $now = time();
+        if ($now < $cachedAt || $now - $cachedAt >= CPU_TEMP_CACHE_TTL) {
+            return null;
+        }
+        $value = $cache['cpuTemp'] ?? null;
+        if (!is_array($value)) {
+            return null;
+        }
+        $celsius = $value['celsius'] ?? null;
+        $sensor = $value['sensor'] ?? null;
+        if (($celsius !== null && !is_int($celsius) && !is_float($celsius))
+            || (is_float($celsius) && !is_finite($celsius))
+            || ($sensor !== null && !is_string($sensor))) {
+            return null;
+        }
+        return [
+            'celsius' => $celsius === null ? null : (float) $celsius,
+            'sensor' => $sensor,
+        ];
+    };
+
+    $fresh = $readFresh();
+    if ($fresh !== null) {
+        return $fresh;
+    }
+    $dir = dirname(CPU_TEMP_CACHE_FILE);
+    if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+        return readCpuTemp();
+    }
+    $lock = @fopen(CPU_TEMP_CACHE_FILE . '.lock', 'c');
+    if ($lock === false) {
+        return readCpuTemp();
+    }
+    if (!@flock($lock, LOCK_EX)) {
+        @fclose($lock);
+        return readCpuTemp();
+    }
+    try {
+        // 等锁期间另一请求可能已完成采样，拿锁后复核再决定是否读取 sysfs。
+        $fresh = $readFresh();
+        if ($fresh !== null) {
+            return $fresh;
+        }
+        $sample = readCpuTemp();
+        $json = json_encode([
+            'cachedAt' => time(),
+            'cpuTemp' => $sample,
+        ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        if ($json !== false) {
+            $tmp = CPU_TEMP_CACHE_FILE . '.tmp.' . getmypid();
+            if (@file_put_contents($tmp, $json, LOCK_EX) !== false) {
+                @chmod($tmp, 0600);
+                if (!@rename($tmp, CPU_TEMP_CACHE_FILE)) {
+                    @unlink($tmp);
+                }
+            } else {
+                @unlink($tmp);
+            }
+        }
+        return $sample;
+    } finally {
+        @flock($lock, LOCK_UN);
+        @fclose($lock);
+    }
 }
 
 function readCgroupMemory(string $group): ?int
@@ -6488,7 +6566,15 @@ if ($method === 'GET') {
     }
 
     if ($action === 'dashboardmetrics') {
-        ok(readDashboardMetrics());
+        $withCpuTemp = ($_GET['cpuTemp'] ?? null) === '1';
+        if ($withCpuTemp) {
+            requireProLicense();
+        }
+        $metrics = readDashboardMetrics();
+        if ($withCpuTemp) {
+            $metrics['cpuTemp'] = readCachedCpuTemp();
+        }
+        ok($metrics);
     }
 
     if ($action === 'vminfo') {

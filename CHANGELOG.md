@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (230)] - 2027-01-01
+
+### Changed
+
+- Refresh live readings every 3 seconds while using the dashboard. After 2 and 5 minutes of inactivity the interval increases to 5 and 10 seconds. Pause when the dashboard is hidden. Combine status checks and reuse recent list data. Manual refresh remains available.
+
+## [2027.01.01.1] - 2027-01-01
+
+### Changed
+
+- Include CPU temperature in dashboard metrics on request for Pro users. Cache readings for 15 seconds to reduce repeated sensor access. Docker v1.7.19 remains compatible.
+
 ## [TestFlight 2.0.0 (229)] - 2026-12-31
 
 ### Changed
