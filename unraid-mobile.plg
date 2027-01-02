@@ -2,16 +2,16 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name "unraid-mobile">
 <!ENTITY author "bear0328">
-<!ENTITY version "2027.01.01.1">
-<!ENTITY dockerVersion "1.7.19">
+<!ENTITY version "2027.01.02.1">
+<!ENTITY dockerVersion "1.7.20">
 <!ENTITY launch "Settings/UnraidMobile">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/bear0328/unraid-mobile-compose/master/unraid-mobile.plg">
 <!ENTITY pluginLOC "/boot/config/plugins/&name;">
 <!ENTITY emhttpPATH "/usr/local/emhttp/plugins">
 <!ENTITY emhttpLOC "&emhttpPATH;/&name;">
 <!ENTITY packagefile "&name;-&version;.tar.gz">
-<!ENTITY packageURL "https://github.com/bear0328/unraid-mobile-compose/releases/download/v2027.01.01.1/unraid-mobile-2027.01.01.1.tar.gz">
-<!ENTITY packageSHA256 "c4c3e0a712cdcfbe764a1c3d7226df989525a4863ec65d4b71d095a22066e9e8">
+<!ENTITY packageURL "https://github.com/bear0328/unraid-mobile-compose/releases/download/v2027.01.02.1/unraid-mobile-2027.01.02.1.tar.gz">
+<!ENTITY packageSHA256 "dcb0e9de019a66547832620b75d2f4f6d22f2dd9fd1a914b5499c2f7d0fa8b65">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;"
         pluginURL="&pluginURL;" icon="unraid-mobile.png" min="7.2.0"
@@ -19,9 +19,10 @@
         readme="https://github.com/bear0328/unraid-mobile-compose#readme">
 <CHANGES>
 ###&version;
-- Include CPU temperature in dashboard metrics on request for Pro users.
-- Cache sensor readings for 15 seconds across dashboard requests.
-- Continue to support Docker v1.7.19.
+- Let the dashboard request just the primary network interface.
+- Refresh GPU readings after sending the dashboard response on PHP-FPM.
+- Reject malformed Docker version entries and ignore future-dated version caches.
+- Pair with Docker v1.7.20.
 </CHANGES>
 
 <FILE Name="&pluginLOC;/&packagefile;">

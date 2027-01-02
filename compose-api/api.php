@@ -105,7 +105,7 @@ declare(strict_types=1);
  */
 
 // 与 package.json 同步；capabilities 报告当前执行的宿主后端版本,不能据此推断容器镜像版本。
-const APP_VERSION = '1.7.19';
+const APP_VERSION = '1.7.20';
 const PROJECTS_DIR = '/boot/config/plugins/compose.manager/projects';
 // 【续 49.2 2026-07-19】key 文件挪到 flash 盘统一路径 — 消灭最后一个 per-user 路径
 // (appdata 目录名因用户/容器名而异,/boot/config 全 unRAID 一致,api.php 由此零参数化)
@@ -1011,8 +1011,8 @@ function readCpuCounters(): ?array
 function readDashboardMetrics(): array
 {
     $gpuStale = false;
-    $gpus = readGpusCached(10, $gpuStale);
-    $networkSnapshot = readNetworkInfoSnapshot();
+    $gpus = readGpusCached(10, $gpuStale, true);
+    $networkSnapshot = readNetworkInfoSnapshot(($_GET['primary'] ?? null) === '1');
     $network = $networkSnapshot['network'];
     return [
         'cpu' => readCpuCounters(),
@@ -1031,7 +1031,7 @@ function readDashboardMetrics(): array
  * $isStale 仅在本次返回的是旧值时为 true。
  */
 const GPU_CACHE_MAX_AGE = 60;
-function readGpusCached(int $ttl = 10, ?bool &$isStale = null): array
+function readGpusCached(int $ttl = 10, ?bool &$isStale = null, bool $defer = false): array
 {
     $isStale = false;
     $cacheFile = '/tmp/unraid-mobile-compose-gpus.json';
@@ -1094,6 +1094,16 @@ function readGpusCached(int $ttl = 10, ?bool &$isStale = null): array
         return $state['result'];
     }
     $stale = $state['stale'];
+    // FPM 先发送整份聚合响应。回调重读缓存并走同一个非阻塞锁，只有一个进程采样。
+    // 冷启动本拍不展示 GPU，未超龄的旧值不进入客户端趋势。
+    if ($defer && function_exists('fastcgi_finish_request')) {
+        register_shutdown_function(static function () use ($ttl): void {
+            fastcgi_finish_request();
+            readGpusCached($ttl);
+        });
+        $isStale = $stale !== [];
+        return $stale;
+    }
 
     $lock = @fopen($cacheFile . '.lock', 'c');
     if ($lock === false) {
@@ -1151,7 +1161,7 @@ function readGpusCached(int $ttl = 10, ?bool &$isStale = null): array
  * 网卡状态与累积字节:直读 /proc/net/dev 和 /sys/class/net,不执行外部命令。
  * 响应结构与 GraphQL networkInfo 一致,计数用字符串避免 64 位整数精度损失。
  */
-function readNetworkInfoSnapshot(): array
+function readNetworkInfoSnapshot(bool $primaryOnly = false): array
 {
     $network = [
         'info' => ['networkInterfaces' => []],
@@ -1162,8 +1172,8 @@ function readNetworkInfoSnapshot(): array
         return ['readable' => false, 'network' => $network];
     }
 
-    $interfaces = [];
     $metrics = [];
+    $bestRank = PHP_INT_MAX;
     foreach ($lines as $line) {
         if (!str_contains($line, ':')) {
             continue;
@@ -1174,9 +1184,28 @@ function readNetworkInfoSnapshot(): array
         if ($name === '' || count($fields) < 9 || !is_numeric($fields[0]) || !is_numeric($fields[8])) {
             continue;
         }
+        if ($primaryOnly) {
+            // 与 DashboardStore.pickPrimaryNetwork 保持相同优先级，等优先级保留首项。
+            $rank = match (true) {
+                $name === 'br0' => 0,
+                $name === 'shim-br0' => 1,
+                (bool) preg_match('/^(eth|bond|en)/i', $name) => 2,
+                !preg_match('/^(lo$|docker|veth|virbr|br-|tun|tap|wg|tailscale|vlan|utun|zt)/i', $name) => 3,
+                !preg_match('/^(lo$|docker|veth)/i', $name) => 4,
+                default => 5,
+            };
+            if ($rank >= $bestRank) continue;
+            $bestRank = $rank;
+            $metrics = [];
+        }
+        $metrics[] = ['name' => $name, 'bytesReceived' => $fields[0], 'bytesSent' => $fields[8]];
+        if ($bestRank === 0) break;
+    }
+    $interfaces = [];
+    foreach ($metrics as $metric) {
+        $name = $metric['name'];
         $status = trim((string) @file_get_contents('/sys/class/net/' . $name . '/operstate'));
         $interfaces[] = ['name' => $name, 'status' => $status !== '' ? $status : 'Unknown'];
-        $metrics[] = ['name' => $name, 'bytesReceived' => $fields[0], 'bytesSent' => $fields[8]];
     }
 
     return ['readable' => true, 'network' => [
@@ -6511,6 +6540,7 @@ function readCapabilities(): array
         return is_string($hash) && $hash !== '' ? $hash : null;
     };
 
+    $apiSha = $sha(__FILE__);
     return [
         'appVersion' => APP_VERSION,
         'pluginVersion' => installedPluginVersion(),
@@ -6519,9 +6549,9 @@ function readCapabilities(): array
         'pluginUpdateSupported' => true,
         'unraidVersion' => $unraidVersion,
         'phpVersion' => PHP_VERSION,
-        'apiSha256' => $sha(__FILE__),
+        'apiSha256' => $apiSha,
         // Retained for older clients; a plugin has no separate flash "master" copy.
-        'bootApiSha256' => $sha(__FILE__),
+        'bootApiSha256' => $apiSha,
         'restoreError' => null,
         'deps' => [
             'templateUserDir' => is_dir(TEMPLATE_USER_DIR) && is_writable(TEMPLATE_USER_DIR),
@@ -6755,7 +6785,8 @@ if ($method === 'GET') {
                 && is_string($cached['pluginLatest'] ?? null)
                 && preg_match('/^\d+\.\d+\.\d+$/D', $cached['latest'])
                 && preg_match('/^\d+(?:\.\d+){2,3}$/D', $cached['pluginLatest'])
-                && $now - (int) ($cached['checkedAt'] ?? 0) < LATEST_VERSION_CACHE_TTL) {
+                && is_int($cached['checkedAt'] ?? null) && $cached['checkedAt'] <= $now
+                && $now - $cached['checkedAt'] < LATEST_VERSION_CACHE_TTL) {
                 ok(['latest' => $cached['latest'], 'pluginLatest' => $cached['pluginLatest'],
                     'checkedAt' => (int) $cached['checkedAt'], 'cached' => true]);
             }
@@ -6772,6 +6803,9 @@ if ($method === 'GET') {
         $latestDocker = APP_VERSION;
         if (preg_match('/<!ENTITY\s+dockerVersion\s+"(\d+\.\d+\.\d+)"/', (string) $resp['body'], $dm)) {
             $latestDocker = $dm[1];
+        } elseif (preg_match('/<!ENTITY\s+dockerVersion\b/', (string) $resp['body'])) {
+            // 已声明但损坏的版本不能回退到本机版本并误报“已是最新”。
+            fail(502, '最新版本清单格式无效');
         }
         $payload = ['latest' => $latestDocker, 'pluginLatest' => $m[1], 'checkedAt' => $now];
         if (!is_dir(PLUGIN_WORK_DIR)) {

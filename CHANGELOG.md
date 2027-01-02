@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [TestFlight 2.0.0 (232)] - 2027-01-02
+
+- See dashboard snapshots and array status at a glance. Container and VM lists keep their last valid data when a response is incomplete. Storage highlights shares at or above 85% usage. Settings hides the server address again after 15 seconds.
+
+## [2027.01.02.1] - 2027-01-02
+
+- The dashboard can request only the primary network interface. PHP-FPM sends the response before refreshing GPU data. Version checks reject invalid Docker versions.
+
+## [1.7.20] - 2027-01-02
+
+- The Web dashboard distinguishes missing disk usage from zero. Container, VM and disk lists keep the previous snapshot on missing responses.
+
+## [TestFlight 2.0.0 (231)] - 2027-01-02
+
+### Changed
+
+- The dashboard prioritizes critical issues and expands to show other notices. View container CPU, memory and health, sort by usage, or hide metrics. Live metrics require GraphQL WebSocket subscriptions on the server and proxy. Storage now shows the highest reported temperature and disk filters using existing snapshots without waking disks.
+
 ## [TestFlight 2.0.0 (230)] - 2027-01-01
 
 ### Changed
